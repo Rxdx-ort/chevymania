@@ -1,6 +1,14 @@
 # Chevymania
 
-Primera versión de gestión de taller: API REST con Express, TypeScript y MongoDB Atlas, más un frontend Vue 3/Vuetify.
+Versión `0.1.2`. Sistema de gestión de taller con API REST en Express y TypeScript, MongoDB y un frontend Vue 3/Vuetify.
+
+## Alcance funcional
+
+- Autenticación con JWT y acceso según rol.
+- Administración de clientes, vehículos y órdenes de reparación.
+- Registro de vehículos asociado a un cliente existente.
+- Consulta de vehículos y órdenes propia para usuarios con rol `CUSTOMER`.
+- Auditoría de las operaciones relevantes.
 
 ## Requisitos
 
@@ -15,12 +23,26 @@ Primera versión de gestión de taller: API REST con Express, TypeScript y Mongo
 4. Ejecuta el sistema: `pnpm dev`.
 5. Abre `http://localhost:5173`.
 
-El usuario inicial se configura con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. El seed agrega también un cliente: `cliente@chevymania.local` / `ChangeMe123!`.
+El usuario inicial se configura con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. El seed agrega un cliente y su vehículo de ejemplo: `cliente@chevymania.local` / `ChangeMe123!`.
+
+## Vehículos
+
+Para registrar un vehículo se debe seleccionar un cliente existente y completar todos los campos: placa, VIN, marca, modelo, año y color. La API rechaza solicitudes incompletas, VIN con menos de 11 caracteres y años fuera del rango de 1886 al siguiente año calendario. Placa y VIN se almacenan en mayúsculas.
+
+La interfaz muestra el VIN y el color como características del vehículo junto con el cliente asociado.
+
+Las fichas de vehículos se pueden editar por usuarios con permiso `vehicles:update`. La operación valida nuevamente todos los datos, solicita confirmación en la interfaz y genera una auditoría con los valores anteriores y posteriores. Al cerrar una orden como entregada o cancelada, se conserva una instantánea del vehículo; editar la ficha no altera la información histórica de esas órdenes.
 
 ## Verificación
 
-`pnpm build` compila ambos proyectos y `pnpm test` ejecuta pruebas del backend.
+`pnpm build` compila ambos proyectos y `pnpm test` ejecuta las pruebas del backend. También pueden ejecutarse de forma aislada con `pnpm --filter api build` y `pnpm --filter api test`.
 
 ## Seguridad
 
-Las rutas API requieren JWT salvo inicio de sesión y health check. Las consultas del portal de cliente se filtran siempre por `customerUserId`, además de validar propiedad en cada orden.
+Las rutas API requieren JWT salvo inicio de sesión y health check. Las consultas del portal de cliente se filtran por el cliente asociado al usuario autenticado. El alta de un vehículo valida la existencia del cliente para no crear asociaciones huérfanas.
+
+## Documentación técnica
+
+- [Contrato del frontend](src/spec/documentación/frontend/doc_frontend.md)
+- [Contrato del backend](src/spec/documentación/backend/doc_backend.md)
+- [Guía de orquestación](src/spec/orquestador/orquestador.md)
