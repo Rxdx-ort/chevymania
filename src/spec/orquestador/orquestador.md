@@ -13,10 +13,9 @@ repositorio (se excluyen los de dependencias en `node_modules`).
 | Proyecto | [README](../../../README.md) | Contexto, requisitos, arranque, verificación y seguridad del proyecto. |
 | Proyecto | [Archivo histórico de mejoras](../../../ARCHIVO_MEJORAS.md) | Funcionalidad ya entregada y decisiones funcionales vigentes. |
 | Orquestación | [Orquestador](orquestador.md) | Flujo y formato de trabajo actuales. |
-| Backend | [Skill Python/FastAPI](../skills/Python_FastAPI_Best_Practices_Skill.md) | Aplicar solo a solicitudes que afecten Python o FastAPI. |
+| Backend | [Documentación backend](../documentación/backend/doc_backend.md) | Registrar y consultar decisiones y contratos del backend (Express/TypeScript/MongoDB). |
 | Frontend | [Skill Vue](../front/skill_vue.md) | Aplicar a solicitudes que afecten Vue 3 o TypeScript del frontend. |
 | Documentación frontend | [Documentación frontend](../documentación/frontend/doc_frontend.md) | Registrar y consultar decisiones y contratos del frontend cuando tenga contenido. |
-| Documentación backend | [Documentación backend](../documentación/backend/doc_backend.md) | Registrar y consultar decisiones y contratos del backend cuando tenga contenido. |
 
 La documentación de frontend y backend contiene los contratos y decisiones vigentes. Debe actualizarse en el mismo cambio cuando se modifiquen pantallas, endpoints, validaciones o modelos de datos.
 
@@ -33,8 +32,7 @@ estructurada y alineada con los documentos de referencia aplicables.
 3. No realizar cambios implícitos.
 4. No asumir requerimientos.
 5. Solicitar información únicamente cuando sea indispensable.
-6. Aplicar la guía técnica correspondiente al área afectada: Vue para frontend
-   y Python/FastAPI únicamente cuando ese stack esté involucrado.
+6. Aplicar la guía técnica correspondiente al área afectada (Vue 3 / TypeScript para frontend y contratos Express / TypeScript / Zod / Mongoose para backend).
 
 ## Flujo de Orquestación
 ### Fase 1. Comprensión
@@ -43,9 +41,9 @@ estructurada y alineada con los documentos de referencia aplicables.
 - Detectar restricciones.
 
 ### Fase 2. Clasificación
-- Backend
-- FastAPI
-- Base de datos
+- Backend (Express / TypeScript)
+- Frontend (Vue 3 / Vuetify)
+- Base de datos (MongoDB / Mongoose)
 - Refactorización
 - Testing
 - Seguridad
@@ -54,7 +52,7 @@ estructurada y alineada con los documentos de referencia aplicables.
 Validar:
 - El contexto y las restricciones del README y del historial de mejoras.
 - La guía de Vue en cambios de frontend.
-- La guía Python/FastAPI en cambios de Python o FastAPI.
+- Los contratos y buenas prácticas de Express/TypeScript/Zod/Mongoose en backend.
 - Arquitectura, SOLID, seguridad, rendimiento, datos y testing que apliquen.
 
 ### Fase 4. Plan

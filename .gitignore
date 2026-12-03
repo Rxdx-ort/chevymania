@@ -11,5 +11,6 @@ apps/api/.env
 apps/web/.env
 
 *.log
+*.tsbuildinfo
 .DS_Store
 Thumbs.db

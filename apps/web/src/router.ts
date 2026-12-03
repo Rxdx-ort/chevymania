@@ -1,2 +1,60 @@
-import {createRouter,createWebHistory}from'vue-router';import LoginView from'./views/LoginView.vue';import DashboardView from'./views/DashboardView.vue';import CustomersView from'./views/CustomersView.vue';import OrdersView from'./views/OrdersView.vue';import UsersView from'./views/UsersView.vue';import RolesView from'./views/RolesView.vue';import WorkshopsView from'./views/WorkshopsView.vue';import{auth}from'./auth';
-const router=createRouter({history:createWebHistory(),routes:[{path:'/login',name:'Acceso',component:LoginView},{path:'/',name:'Dashboard',component:DashboardView,meta:{auth:true}},{path:'/customers',name:'Clientes',component:CustomersView,meta:{auth:true,staff:true}},{path:'/orders',name:'Órdenes',component:OrdersView,meta:{auth:true}},{path:'/users',name:'Usuarios',component:UsersView,meta:{auth:true,owner:true}},{path:'/roles',name:'Roles',component:RolesView,meta:{auth:true,admin:true}},{path:'/workshops',name:'Talleres',component:WorkshopsView,meta:{auth:true,workshop:true}}]});router.beforeEach(to=>{if(to.meta.auth&&!auth.user)return'/login';if(to.meta.staff&&auth.user?.role==='CUSTOMER')return'/';if(to.meta.owner&&auth.user?.role!=='OWNER')return'/';if(to.meta.admin&&auth.user?.role!=='ADMIN')return'/';if(to.meta.workshop&&!['ADMIN','RECEPTIONIST'].includes(auth.user?.role||''))return'/';if(to.path==='/login'&&auth.user)return'/'});export default router;
+import { createRouter, createWebHistory } from 'vue-router';
+import { auth, hasSession } from './auth';
+import CustomersView from './views/CustomersView.vue';
+import DashboardView from './views/DashboardView.vue';
+import LoginView from './views/LoginView.vue';
+import OrdersView from './views/OrdersView.vue';
+import RegisterView from './views/RegisterView.vue';
+import RolesView from './views/RolesView.vue';
+import UsersView from './views/UsersView.vue';
+import WorkshopsView from './views/WorkshopsView.vue';
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/login', name: 'Acceso', component: LoginView, meta: { guest: true } },
+    { path: '/register', name: 'Crear cuenta', component: RegisterView, meta: { guest: true } },
+    { path: '/', name: 'Inicio', component: DashboardView, meta: { auth: true } },
+    {
+      path: '/customers',
+      name: 'Clientes',
+      component: CustomersView,
+      meta: { auth: true, permission: 'customers:read' },
+    },
+    { path: '/orders', name: 'Órdenes', component: OrdersView, meta: { auth: true, orders: true } },
+    {
+      path: '/users',
+      name: 'Usuarios',
+      component: UsersView,
+      meta: { auth: true, permission: 'users:read' },
+    },
+    {
+      path: '/roles',
+      name: 'Roles',
+      component: RolesView,
+      meta: { auth: true, permission: 'roles:read' },
+    },
+    {
+      path: '/workshops',
+      name: 'Talleres',
+      component: WorkshopsView,
+      meta: { auth: true, permission: 'workshops:read' },
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+});
+
+router.beforeEach(to => {
+  if (to.meta.guest && hasSession()) return '/';
+  if (to.meta.auth && !hasSession()) return { path: '/login', query: { redirect: to.fullPath } };
+  if (!auth.user) return true;
+  if (typeof to.meta.permission === 'string' && !auth.user.permissions.includes(to.meta.permission)) {
+    return '/';
+  }
+  if (to.meta.orders && auth.user.role !== 'CUSTOMER' && !auth.user.permissions.includes('orders:read')) {
+    return '/';
+  }
+  return true;
+});
+
+export default router;

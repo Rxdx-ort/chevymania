@@ -39,6 +39,11 @@ async function load() {
 }
 
 async function saveCustomer() {
+  if (!customer.value.name.trim() || !customer.value.email.trim() || !customer.value.phone.trim()) {
+    error.value = 'Completa nombre, correo y teléfono del cliente.';
+    return;
+  }
+  error.value = '';
   try {
     await api.post('/customers', customer.value);
     customerDialog.value = false;

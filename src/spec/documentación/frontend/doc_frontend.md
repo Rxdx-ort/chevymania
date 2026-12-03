@@ -1,6 +1,21 @@
 # Documentación del frontend
 
-Versión `0.1.2` · Vue 3, TypeScript y Vuetify.
+Versión `0.2.0` · Vue 3, TypeScript y Vuetify.
+
+## Identidad y sesión
+
+La SPA expone `/login` y `/register`. El registro crea únicamente usuarios `GUEST` mediante `POST /auth/register`; tras completarse, la interfaz redirige al acceso y muestra una confirmación.
+
+El inicio de sesión consume `POST /auth/login`, conserva el JWT y el usuario con sus permisos en almacenamiento local, y redirige a la ruta originalmente solicitada. Las rutas autenticadas verifican que existan tanto el token como el usuario válido. Una respuesta `401` fuera del login borra la sesión y redirige a `/login` informando que expiró.
+
+La navegación (`App.vue`), las rutas (`router.ts`) y las acciones rápidas del inicio (`DashboardView.vue`) se construyen con los permisos que devuelve la API; por ello una cuenta `GUEST` no ve ni puede abrir funcionalidades internas sin autorización.
+
+## Módulos adicionales
+
+- **Usuarios (`UsersView.vue`)**: alta y activación/desactivación para usuarios con permiso `users:read`/`users:create`/`users:disable`.
+- **Órdenes (`OrdersView.vue`)**: creación y actualización controladas por permisos (`orders:create`, `orders:update`) y acceso de solo lectura para `CUSTOMER`.
+- **Roles (`RolesView.vue`)**: catálogo de roles del sistema (`roles:read`).
+- **Talleres (`WorkshopsView.vue`)**: registro con autocompletado por código postal, lectura segura en base64 mediante `FileReader` y listado de talleres registrados (`workshops:read`).
 
 ## Módulo de clientes y vehículos
 
