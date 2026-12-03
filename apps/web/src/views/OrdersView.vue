@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { api, errorMessage } from '../api';
 import { auth } from '../auth';
 import ConfirmEditDialog from '../components/ConfirmEditDialog.vue';
-
-type AuthorizationStatus = 'NOT_REQUESTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+import {
+  authStatusColor,
+  authStatusLabel,
+  formatCurrency,
+  orderStatusColor,
+  orderStatusLabel,
+  type AuthorizationStatus,
+} from '../orderMeta';
 
 type Order = {
   _id: string;
@@ -25,8 +32,11 @@ type Vehicle = {
   year: number;
 };
 
+const route = useRoute();
 const orders = ref<Order[]>([]);
 const vehicles = ref<Vehicle[]>([]);
+const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '');
+const stageFilter = ref<'ALL' | 'ACTIVE' | 'AUTH' | 'CLOSED'>('ALL');
 const error = ref('');
 const saved = ref('');
 const dialog = ref(false);
@@ -58,6 +68,30 @@ const authorizationStatuses: AuthorizationStatus[] = [
   'APPROVED',
   'REJECTED',
 ];
+
+const filteredOrders = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return orders.value.filter(order => {
+    if (stageFilter.value === 'ACTIVE' && ['DELIVERED', 'CANCELLED'].includes(order.status)) {
+      return false;
+    }
+    if (stageFilter.value === 'AUTH' && order.status !== 'PENDING_AUTHORIZATION') {
+      return false;
+    }
+    if (stageFilter.value === 'CLOSED' && !['DELIVERED', 'CANCELLED'].includes(order.status)) {
+      return false;
+    }
+    if (!q) return true;
+    const text = `${order.folio} ${order.complaint} ${order.diagnosis || ''} ${order.vehicleId?.plate || ''} ${order.vehicleId?.brand || ''} ${order.vehicleId?.model || ''}`;
+    return text.toLowerCase().includes(q);
+  });
+});
+
+const totalQuoteActive = computed(() =>
+  orders.value
+    .filter(order => !['DELIVERED', 'CANCELLED'].includes(order.status))
+    .reduce((sum, order) => sum + (Number(order.quote) || 0), 0),
+);
 
 async function load(): Promise<void> {
   try {
@@ -119,96 +153,197 @@ async function save(): Promise<void> {
   }
 }
 
+watch(
+  () => route.query,
+  query => {
+    if (typeof query.q === 'string') searchQuery.value = query.q;
+    if (query.action === 'new' && canCreate.value) {
+      dialog.value = true;
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(load);
 </script>
 
 <template>
-  <div class="d-flex align-center mb-5">
-    <h1 class="text-h4">{{ isStaff ? 'Órdenes de reparación' : 'Mis órdenes' }}</h1>
-    <v-spacer />
-    <v-btn v-if="canCreate" color="primary" @click="dialog = true">Nueva orden</v-btn>
+  <div class="cm-page-header">
+    <div>
+      <div class="cm-kicker mb-1">OPERACIÓN Y PRESUPUESTOS</div>
+      <h1 class="cm-page-title">{{ isStaff ? 'Órdenes de reparación' : 'Mis órdenes' }}</h1>
+      <p class="cm-page-subtitle">
+        Control de ingresos, diagnóstico técnico, autorizaciones y presupuestos.
+      </p>
+    </div>
+
+    <div class="d-flex align-center ga-3">
+      <v-chip color="primary" variant="outlined">
+        Cotizado activo: {{ formatCurrency(totalQuoteActive) }}
+      </v-chip>
+      <v-btn
+        v-if="canCreate"
+        color="primary"
+        prepend-icon="mdi-plus-box-outline"
+        variant="flat"
+        @click="dialog = true"
+      >
+        Nueva orden
+      </v-btn>
+    </div>
   </div>
 
-  <v-alert v-if="error" class="mb-4" type="error" closable @click:close="error = ''">
+  <v-alert v-if="error" class="mb-4" closable type="error" variant="tonal" @click:close="error = ''">
     {{ error }}
   </v-alert>
-  <v-alert v-if="saved" class="mb-4" type="success" closable @click:close="saved = ''">
+  <v-alert v-if="saved" class="mb-4" closable type="success" variant="tonal" @click:close="saved = ''">
     {{ saved }}
   </v-alert>
 
-  <v-card>
-    <v-table>
+  <v-card class="cm-card pa-4">
+    <div class="d-flex flex-wrap justify-space-between align-center ga-3 mb-4">
+      <v-btn-toggle v-model="stageFilter" color="primary" density="compact" mandatory variant="outlined">
+        <v-btn value="ALL">Todas ({{ orders.length }})</v-btn>
+        <v-btn value="ACTIVE">Activas</v-btn>
+        <v-btn value="AUTH">Por autorizar</v-btn>
+        <v-btn value="CLOSED">Cerradas</v-btn>
+      </v-btn-toggle>
+
+      <v-text-field
+        v-model="searchQuery"
+        density="compact"
+        hide-details
+        label="Buscar folio, placa o falla"
+        max-width="320"
+        prepend-inner-icon="mdi-magnify"
+      />
+    </div>
+
+    <v-table class="cm-table">
       <thead>
         <tr>
           <th>Folio</th>
           <th>Vehículo</th>
-          <th>Motivo</th>
+          <th>Motivo / Diagnóstico</th>
           <th>Estado</th>
-          <th v-if="canUpdate">Acción</th>
+          <th>Autorización</th>
+          <th class="text-right">Presupuesto</th>
+          <th v-if="canUpdate" class="text-right">Acción</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="order in orders" :key="order._id">
-          <td>{{ order.folio }}</td>
+        <tr v-for="order in filteredOrders" :key="order._id">
           <td>
+            <span class="cm-mono font-weight-bold">{{ order.folio }}</span>
+          </td>
+          <td class="font-weight-medium">
             {{
               order.vehicleId
                 ? `${order.vehicleId.plate} · ${order.vehicleId.brand} ${order.vehicleId.model}`
                 : '—'
             }}
           </td>
-          <td>{{ order.complaint }}</td>
+          <td class="text-medium-emphasis">{{ order.diagnosis || order.complaint }}</td>
           <td>
-            <v-chip color="primary" size="small">{{ order.status }}</v-chip>
+            <v-chip :color="orderStatusColor(order.status)" size="small" variant="tonal">
+              {{ orderStatusLabel(order.status) }}
+            </v-chip>
           </td>
-          <td v-if="canUpdate">
-            <v-btn size="small" variant="text" @click="openEditor(order)">Actualizar</v-btn>
+          <td>
+            <v-chip
+              :color="authStatusColor(order.authorization?.status)"
+              size="small"
+              variant="outlined"
+            >
+              {{ authStatusLabel(order.authorization?.status) }}
+            </v-chip>
+          </td>
+          <td class="text-right font-weight-bold">{{ formatCurrency(order.quote) }}</td>
+          <td v-if="canUpdate" class="text-right">
+            <v-btn
+              prepend-icon="mdi-pencil-outline"
+              size="small"
+              variant="text"
+              @click="openEditor(order)"
+            >
+              Actualizar
+            </v-btn>
+          </td>
+        </tr>
+        <tr v-if="!filteredOrders.length">
+          <td class="text-center text-medium-emphasis py-6" :colspan="canUpdate ? 7 : 6">
+            No se encontraron órdenes con los filtros actuales.
           </td>
         </tr>
       </tbody>
     </v-table>
   </v-card>
 
-  <v-dialog v-model="dialog" max-width="550">
-    <v-card title="Nueva orden">
-      <v-card-text>
+  <v-dialog v-model="dialog" max-width="540">
+    <v-card class="cm-card pa-2">
+      <v-card-title class="font-weight-bold">Nueva orden de reparación</v-card-title>
+      <v-card-text class="pt-3">
         <v-select
           v-model="newOrder.vehicleId"
-          :items="vehicles"
+          class="mb-2"
           :item-title="(v: Vehicle) => `${v.plate} · ${v.brand} ${v.model}`"
           item-value="_id"
+          :items="vehicles"
           label="Vehículo"
         />
-        <v-textarea v-model="newOrder.complaint" label="Motivo de ingreso" />
+        <v-textarea v-model="newOrder.complaint" label="Motivo de ingreso" rows="3" />
       </v-card-text>
-      <v-card-actions>
+      <v-card-actions class="px-4 pb-4">
         <v-spacer />
-        <v-btn @click="dialog = false">Cancelar</v-btn>
-        <v-btn color="primary" @click="create">Crear</v-btn>
+        <v-btn variant="text" @click="dialog = false">Cancelar</v-btn>
+        <v-btn color="primary" variant="flat" @click="create">Crear orden</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
 
   <v-dialog
     :model-value="Boolean(editor)"
-    max-width="600"
+    max-width="580"
     @update:model-value="value => !value && (editor = null)"
   >
-    <v-card v-if="editor" title="Actualizar orden">
-      <v-card-text>
-        <v-select v-model="editor.status" :items="statuses" label="Estado" />
-        <v-textarea v-model="editor.diagnosis" label="Diagnóstico" />
-        <v-text-field v-model.number="editor.quote" label="Presupuesto" type="number" />
+    <v-card v-if="editor" class="cm-card pa-2">
+      <v-card-title class="font-weight-bold">
+        Actualizar orden <span class="cm-mono text-primary">{{ editor.folio }}</span>
+      </v-card-title>
+      <v-card-text class="pt-3">
         <v-select
-          v-model="editor.authorization.status"
-          :items="authorizationStatuses"
-          label="Autorización"
+          v-model="editor.status"
+          class="mb-2"
+          :item-title="(s: string) => `${orderStatusLabel(s)} (${s})`"
+          :item-value="(s: string) => s"
+          :items="statuses"
+          label="Estado"
         />
+        <v-textarea v-model="editor.diagnosis" class="mb-2" label="Diagnóstico técnico" rows="3" />
+        <v-row dense>
+          <v-col cols="12" sm="6">
+            <v-text-field
+              v-model.number="editor.quote"
+              label="Presupuesto (MXN)"
+              prefix="$"
+              type="number"
+            />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-select
+              v-model="editor.authorization.status"
+              :item-title="(s: string) => authStatusLabel(s)"
+              :item-value="(s: string) => s"
+              :items="authorizationStatuses"
+              label="Autorización"
+            />
+          </v-col>
+        </v-row>
       </v-card-text>
-      <v-card-actions>
+      <v-card-actions class="px-4 pb-4">
         <v-spacer />
-        <v-btn @click="editor = null">Cancelar</v-btn>
-        <v-btn color="primary" @click="requestSave">Guardar</v-btn>
+        <v-btn variant="text" @click="editor = null">Cancelar</v-btn>
+        <v-btn color="primary" variant="flat" @click="requestSave">Guardar cambios</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

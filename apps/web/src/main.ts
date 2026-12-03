@@ -1,31 +1,87 @@
 import '@mdi/font/css/materialdesignicons.css';
 import 'vuetify/styles';
+import './style.css';
 import { createApp } from 'vue';
 import { createVuetify } from 'vuetify';
 import * as components from 'vuetify/components';
 import * as directives from 'vuetify/directives';
 import App from './App.vue';
 import router from './router';
+import { currentTheme } from './theme';
 
 const vuetify = createVuetify({
   components,
   directives,
   theme: {
-    defaultTheme: 'chevymania',
+    defaultTheme: currentTheme.value,
     themes: {
-      chevymania: {
-        dark: false,
+      chevymaniaDark: {
+        dark: true,
         colors: {
-          primary: '#12304A',
-          secondary: '#667085',
-          accent: '#2563EB',
-          background: '#F6F8FB',
-          surface: '#FFFFFF',
-          error: '#DC2626',
-          success: '#16A34A',
+          background: '#070C18',
+          surface: '#0F172A',
+          'surface-variant': '#131E36',
+          primary: '#6366F1',
+          secondary: '#94A3B8',
+          accent: '#6366F1',
+          info: '#38BDF8',
+          success: '#10B981',
           warning: '#F59E0B',
+          error: '#EF4444',
         },
       },
+      chevymaniaLight: {
+        dark: false,
+        colors: {
+          background: '#F1F5F9',
+          surface: '#FFFFFF',
+          'surface-variant': '#F8FAFC',
+          primary: '#4F46E5',
+          secondary: '#64748B',
+          accent: '#4F46E5',
+          info: '#0284C7',
+          success: '#10B981',
+          warning: '#F59E0B',
+          error: '#DC2626',
+        },
+      },
+    },
+  },
+  defaults: {
+    VCard: {
+      elevation: 0,
+      rounded: 'lg',
+    },
+    VBtn: {
+      rounded: 'lg',
+      style: 'text-transform: none; letter-spacing: 0.01em; font-weight: 600;',
+    },
+    VTextField: {
+      variant: 'outlined',
+      density: 'comfortable',
+      color: 'primary',
+    },
+    VSelect: {
+      variant: 'outlined',
+      density: 'comfortable',
+      color: 'primary',
+    },
+    VTextarea: {
+      variant: 'outlined',
+      density: 'comfortable',
+      color: 'primary',
+    },
+    VFileInput: {
+      variant: 'outlined',
+      density: 'comfortable',
+      color: 'primary',
+    },
+    VChip: {
+      rounded: 'lg',
+      fontWeight: '600',
+    },
+    VDialog: {
+      scrim: '#020617',
     },
   },
 });

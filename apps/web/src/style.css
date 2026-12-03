@@ -1,0 +1,170 @@
+:root {
+  --cm-bg: #070c18;
+  --cm-sidebar: #0b1222;
+  --cm-surface: #0f172a;
+  --cm-surface-elevated: #131e36;
+  --cm-border: rgba(148, 163, 184, 0.14);
+  --cm-border-strong: rgba(99, 102, 241, 0.45);
+  --cm-text: #f8fafc;
+  --cm-text-muted: #94a3b8;
+  --cm-accent: #6366f1;
+  --cm-accent-soft: rgba(99, 102, 241, 0.16);
+  --cm-success: #10b981;
+  --cm-warning: #f59e0b;
+  --cm-danger: #ef4444;
+}
+
+.v-theme--chevymaniaLight {
+  --cm-bg: #f1f5f9;
+  --cm-sidebar: #0f172a;
+  --cm-surface: #ffffff;
+  --cm-surface-elevated: #f8fafc;
+  --cm-border: rgba(15, 23, 42, 0.1);
+  --cm-border-strong: rgba(79, 70, 229, 0.4);
+  --cm-text: #0f172a;
+  --cm-text-muted: #64748b;
+  --cm-accent: #4f46e5;
+  --cm-accent-soft: rgba(79, 70, 229, 0.1);
+}
+
+html,
+body {
+  margin: 0;
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cm-card {
+  background-color: var(--cm-surface) !important;
+  border: 1px solid var(--cm-border) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+.cm-card-interactive {
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.cm-card-interactive:hover {
+  border-color: var(--cm-border-strong) !important;
+  transform: translateY(-1px);
+}
+
+.cm-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cm-text-muted);
+}
+
+.cm-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.cm-page-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.cm-page-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--cm-text-muted);
+}
+
+.cm-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+}
+
+.cm-table {
+  background: transparent !important;
+}
+
+.cm-table thead th {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--cm-text-muted) !important;
+  border-bottom: 1px solid var(--cm-border) !important;
+  white-space: nowrap;
+}
+
+.cm-table tbody td {
+  border-bottom: 1px solid var(--cm-border) !important;
+  padding-top: 13px !important;
+  padding-bottom: 13px !important;
+}
+
+.cm-table tbody tr:hover {
+  background: rgba(99, 102, 241, 0.06) !important;
+}
+
+.cm-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cm-icon-badge--indigo {
+  background: rgba(99, 102, 241, 0.16);
+  color: #818cf8;
+}
+
+.cm-icon-badge--emerald {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+.cm-icon-badge--amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.cm-icon-badge--sky {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.36);
+}

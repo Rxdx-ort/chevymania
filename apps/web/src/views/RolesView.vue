@@ -60,46 +60,78 @@ function statusLabel(status: number): string {
   return 'Suspendido';
 }
 
+function statusColor(status: number): string {
+  if (status === 1) return 'success';
+  if (status === 2) return 'error';
+  return 'warning';
+}
+
 onMounted(load);
 </script>
 
 <template>
-  <div class="d-flex justify-space-between mb-5">
+  <div class="cm-page-header">
     <div>
-      <h1>Roles</h1>
-      <p>Catálogo de roles del sistema.</p>
+      <div class="cm-kicker mb-1">GOBIERNO DE ACCESOS</div>
+      <h1 class="cm-page-title">Roles</h1>
+      <p class="cm-page-subtitle">Catálogo de roles operativos registrados en el sistema.</p>
     </div>
   </div>
 
-  <v-alert v-if="error" class="mb-4" type="error" closable @click:close="error = ''">
+  <v-alert v-if="error" class="mb-4" closable type="error" variant="tonal" @click:close="error = ''">
     {{ error }}
   </v-alert>
-  <v-alert v-if="saved" class="mb-4" type="success" closable @click:close="saved = ''">
+  <v-alert v-if="saved" class="mb-4" closable type="success" variant="tonal" @click:close="saved = ''">
     {{ saved }}
   </v-alert>
 
-  <v-card class="pa-5">
-    <div class="d-flex ga-3 align-center">
-      <v-text-field v-model="name" density="compact" hide-details label="Nuevo rol" />
-      <v-btn color="accent" :disabled="loading" :loading="loading" @click="add">Crear rol</v-btn>
+  <v-card class="cm-card pa-5">
+    <div class="d-flex flex-wrap ga-3 align-center mb-5">
+      <v-text-field
+        v-model="name"
+        density="compact"
+        hide-details
+        label="Nombre del nuevo rol"
+        max-width="360"
+        prepend-inner-icon="mdi-shield-plus-outline"
+        @keyup.enter="add"
+      />
+      <v-btn color="primary" :disabled="loading" :loading="loading" variant="flat" @click="add">
+        Crear rol
+      </v-btn>
     </div>
 
-    <v-table class="mt-4">
+    <v-table class="cm-table">
       <thead>
         <tr>
           <th>Rol</th>
           <th>Estado</th>
-          <th>Acciones</th>
+          <th class="text-right">Acciones</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="role in roles" :key="role._id">
-          <td>{{ role.name }}</td>
-          <td>{{ statusLabel(role.status) }}</td>
+          <td class="font-weight-semibold">{{ role.name }}</td>
           <td>
-            <v-btn size="small" variant="text" @click="setStatus(role._id, 1)">Activar</v-btn>
-            <v-btn size="small" variant="text" @click="setStatus(role._id, 2)">Cancelar</v-btn>
-            <v-btn size="small" variant="text" @click="setStatus(role._id, 3)">Suspender</v-btn>
+            <v-chip :color="statusColor(role.status)" size="small" variant="tonal">
+              {{ statusLabel(role.status) }}
+            </v-chip>
+          </td>
+          <td class="text-right">
+            <v-btn color="success" size="small" variant="text" @click="setStatus(role._id, 1)">
+              Activar
+            </v-btn>
+            <v-btn color="error" size="small" variant="text" @click="setStatus(role._id, 2)">
+              Cancelar
+            </v-btn>
+            <v-btn color="warning" size="small" variant="text" @click="setStatus(role._id, 3)">
+              Suspender
+            </v-btn>
+          </td>
+        </tr>
+        <tr v-if="!roles.length">
+          <td class="text-center text-medium-emphasis py-6" colspan="3">
+            No hay roles personalizados registrados.
           </td>
         </tr>
       </tbody>

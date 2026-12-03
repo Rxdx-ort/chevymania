@@ -12,10 +12,13 @@ La navegación (`App.vue`), las rutas (`router.ts`) y las acciones rápidas del 
 
 ## Módulos adicionales
 
+- **Apariencia y tema (`theme.ts`, `style.css`, `main.ts`)**: diseño oscuro por defecto (`chevymaniaDark`) con alternancia persistente a tema claro (`chevymaniaLight`), barra lateral fija en escritorio/colapsable en móvil, buscador global y accesos rápidos por permiso.
+- **Inicio (`DashboardView.vue`, `orderMeta.ts`)**: tarjetas KPI, pipeline visual por etapas de servicio, cola de atención prioritaria y tabla de órdenes activas calculadas con datos reales según permisos (`GUEST` no consulta datos internos).
+- **Clientes y vehículos (`CustomersView.vue`)**: alta y edición de clientes (`PATCH /customers/:id`) y vehículos con filtro unificado.
 - **Usuarios (`UsersView.vue`)**: alta y activación/desactivación para usuarios con permiso `users:read`/`users:create`/`users:disable`.
-- **Órdenes (`OrdersView.vue`)**: creación y actualización controladas por permisos (`orders:create`, `orders:update`) y acceso de solo lectura para `CUSTOMER`.
+- **Órdenes (`OrdersView.vue`)**: creación y actualización controladas por permisos (`orders:create`, `orders:update`), filtros por etapa y acceso de solo lectura para `CUSTOMER`.
 - **Roles (`RolesView.vue`)**: catálogo de roles del sistema (`roles:read`).
-- **Talleres (`WorkshopsView.vue`)**: registro con autocompletado por código postal, lectura segura en base64 mediante `FileReader` y listado de talleres registrados (`workshops:read`).
+- **Talleres (`WorkshopsView.vue`)**: registro con autocompletado por código postal, vista previa de imagen, lectura segura en base64 mediante `FileReader` y listado de talleres registrados (`workshops:read`).
 
 ## Módulo de clientes y vehículos
 

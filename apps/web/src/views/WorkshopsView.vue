@@ -45,6 +45,7 @@ const error = ref('');
 const saved = ref('');
 const loading = ref(false);
 const file = ref<File | null>(null);
+const previewUrl = ref('');
 const form = ref<WorkshopForm>(emptyForm());
 
 function readFileAsBase64(selected: File): Promise<string> {
@@ -112,6 +113,10 @@ async function save(): Promise<void> {
     });
     form.value = emptyForm();
     file.value = null;
+    if (previewUrl.value) {
+      URL.revokeObjectURL(previewUrl.value);
+      previewUrl.value = '';
+    }
     saved.value = 'Taller registrado correctamente.';
     await loadWorkshops();
   } catch (cause) {
@@ -122,74 +127,143 @@ async function save(): Promise<void> {
 }
 
 function onFileChange(value: File | File[] | null): void {
-  file.value = Array.isArray(value) ? (value[0] ?? null) : value;
+  const selected = Array.isArray(value) ? (value[0] ?? null) : value;
+  file.value = selected;
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value);
+    previewUrl.value = '';
+  }
+  if (selected) {
+    previewUrl.value = URL.createObjectURL(selected);
+  }
 }
 
 onMounted(loadWorkshops);
 </script>
 
 <template>
-  <div class="mb-5">
-    <h1>Alta de taller</h1>
-    <p>Registra la información del taller mecánico.</p>
+  <div class="cm-page-header">
+    <div>
+      <div class="cm-kicker mb-1">INFRAESTRUCTURA</div>
+      <h1 class="cm-page-title">Alta y padrón de talleres</h1>
+      <p class="cm-page-subtitle">
+        Registra sucursales con validación fiscal, código postal y fotografía oficial.
+      </p>
+    </div>
   </div>
 
-  <v-alert v-if="error" class="mb-4" type="error" closable @click:close="error = ''">
+  <v-alert v-if="error" class="mb-4" closable type="error" variant="tonal" @click:close="error = ''">
     {{ error }}
   </v-alert>
-  <v-alert v-if="saved" class="mb-4" type="success" closable @click:close="saved = ''">
+  <v-alert v-if="saved" class="mb-4" closable type="success" variant="tonal" @click:close="saved = ''">
     {{ saved }}
   </v-alert>
 
   <v-row>
-    <v-col cols="12" md="6">
-      <v-card class="pa-5" title="Registrar taller">
-        <v-text-field v-model="form.name" label="Nombre" />
-        <v-text-field v-model="form.rfc" label="RFC" />
-        <v-text-field v-model="form.email" label="Correo de contacto" type="email" />
-        <v-row>
-          <v-col><v-text-field v-model="form.street" label="Calle" /></v-col>
-          <v-col><v-text-field v-model="form.number" label="Número" /></v-col>
+    <v-col cols="12" lg="6">
+      <v-card class="cm-card pa-5">
+        <h2 class="text-subtitle-1 font-weight-bold mb-4">Registrar nuevo taller</h2>
+
+        <div class="cm-kicker mb-2">DATOS FISCALES</div>
+        <v-text-field v-model="form.name" class="mb-1" label="Nombre comercial" />
+        <v-row dense>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="form.rfc" label="RFC" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="form.email" label="Correo de contacto" type="email" />
+          </v-col>
         </v-row>
-        <v-row>
-          <v-col><v-text-field v-model="form.postalCode" label="Código postal" @blur="locate()" /></v-col>
-          <v-col><v-text-field v-model="form.colony" label="Colonia" @blur="locate(true)" /></v-col>
+
+        <div class="cm-kicker mt-3 mb-2">UBICACIÓN</div>
+        <v-row dense>
+          <v-col cols="12" sm="8">
+            <v-text-field v-model="form.street" label="Calle" />
+          </v-col>
+          <v-col cols="12" sm="4">
+            <v-text-field v-model="form.number" label="Número" />
+          </v-col>
         </v-row>
-        <v-row>
-          <v-col><v-text-field v-model="form.state" label="Estado" @blur="locate(true)" /></v-col>
-          <v-col>
+        <v-row dense>
+          <v-col cols="12" sm="5">
+            <v-text-field v-model="form.postalCode" label="Código postal" @blur="locate()" />
+          </v-col>
+          <v-col cols="12" sm="7">
+            <v-text-field v-model="form.colony" label="Colonia" @blur="locate(true)" />
+          </v-col>
+        </v-row>
+        <v-row dense>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="form.state" label="Estado" @blur="locate(true)" />
+          </v-col>
+          <v-col cols="12" sm="6">
             <v-text-field v-model="form.municipality" label="Municipio" @blur="locate(true)" />
           </v-col>
         </v-row>
+
+        <div class="cm-kicker mt-3 mb-2">FOTOGRAFÍA (MÁX. 15 MB)</div>
         <v-file-input
           accept="image/*"
-          label="Fotografía (máximo 15 MB)"
+          label="Seleccionar imagen del taller"
+          prepend-icon="mdi-camera-outline"
           @update:model-value="onFileChange"
         />
-        <v-btn color="accent" :disabled="loading" :loading="loading" @click="save">
+
+        <div v-if="previewUrl" class="cm-photo-preview mb-4">
+          <img alt="Vista previa del taller" :src="previewUrl" />
+        </div>
+
+        <v-btn
+          block
+          color="primary"
+          :disabled="loading"
+          :loading="loading"
+          size="large"
+          variant="flat"
+          @click="save"
+        >
           Registrar taller
         </v-btn>
       </v-card>
     </v-col>
 
-    <v-col cols="12" md="6">
-      <v-card title="Talleres registrados">
-        <v-table>
+    <v-col cols="12" lg="6">
+      <v-card class="cm-card pa-5 fill-height">
+        <div class="d-flex justify-space-between align-center mb-4">
+          <h2 class="text-subtitle-1 font-weight-bold">Talleres registrados</h2>
+          <v-chip color="primary" size="x-small" variant="tonal">
+            {{ workshops.length }} sucursales
+          </v-chip>
+        </div>
+
+        <v-table class="cm-table">
           <thead>
             <tr>
               <th>Nombre</th>
               <th>RFC</th>
               <th>Ubicación</th>
+              <th>Foto</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="workshop in workshops" :key="workshop._id">
-              <td>{{ workshop.name }}</td>
-              <td>{{ workshop.rfc }}</td>
-              <td>{{ workshop.municipality }}, {{ workshop.state }} ({{ workshop.postalCode }})</td>
+              <td class="font-weight-semibold">{{ workshop.name }}</td>
+              <td>
+                <span class="cm-mono">{{ workshop.rfc }}</span>
+              </td>
+              <td class="text-medium-emphasis">
+                {{ workshop.municipality }}, {{ workshop.state }} ({{ workshop.postalCode }})
+              </td>
+              <td>
+                <v-chip :color="workshop.hasPhoto ? 'success' : 'secondary'" size="x-small" variant="tonal">
+                  {{ workshop.hasPhoto ? 'Cargada' : 'Sin foto' }}
+                </v-chip>
+              </td>
             </tr>
             <tr v-if="!workshops.length">
-              <td class="text-medium-emphasis" colspan="3">No hay talleres registrados aún.</td>
+              <td class="text-center text-medium-emphasis py-6" colspan="4">
+                No hay talleres registrados aún.
+              </td>
             </tr>
           </tbody>
         </v-table>
@@ -197,3 +271,19 @@ onMounted(loadWorkshops);
     </v-col>
   </v-row>
 </template>
+
+<style scoped>
+.cm-photo-preview {
+  border: 1px solid var(--cm-border);
+  border-radius: 12px;
+  overflow: hidden;
+  max-height: 180px;
+}
+
+.cm-photo-preview img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+</style>
