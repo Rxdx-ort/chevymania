@@ -205,6 +205,41 @@ describe('autenticación 2FA por código al correo', () => {
     expect(verifyPayload.user.role).toBe('TECHNICIAN');
     expect(savedChallenge!.consumedAt).toBeInstanceOf(Date);
   });
+
+  it('omite 2FA únicamente para el correo ficticio admin@chevymania.local', async () => {
+    const passwordHash = await hashPassword('ChangeMe123!');
+    const adminUser = {
+      id: '507f1f77bcf86cd799439032',
+      _id: '507f1f77bcf86cd799439032',
+      firstName: 'Propietario',
+      lastName: 'Chevymania',
+      name: 'Propietario Chevymania',
+      email: 'admin@chevymania.local',
+      passwordHash,
+      role: 'OWNER' as const,
+      status: 'ACTIVE' as const,
+      active: true,
+      lastLoginAt: undefined as Date | undefined,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+
+    vi.spyOn(User, 'findOne').mockReturnValue({
+      select: vi.fn().mockResolvedValue(adminUser),
+    } as never);
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({} as never);
+    const mailSpy = vi.spyOn(mailer, 'sendTwoFactorCodeEmail');
+
+    const res = await invokeApp('POST', '/api/auth/login', {
+      body: { email: 'admin@chevymania.local', password: 'ChangeMe123!' },
+    });
+
+    expect(res.status).toBe(200);
+    const body = res.body as { token?: string; requiresTwoFactor?: boolean; user?: { email: string } };
+    expect(body.requiresTwoFactor).toBeUndefined();
+    expect(body.token?.split('.')).toHaveLength(3);
+    expect(body.user?.email).toBe('admin@chevymania.local');
+    expect(mailSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('órdenes: recepción, entrega interna, checklist, cotizaciones y PDF', () => {

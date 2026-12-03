@@ -19,7 +19,7 @@ Los permisos se resuelven desde `src/auth.ts` por rol (`OWNER`, `ADMIN`, `RECEPT
 
 ## Autenticación 2FA por correo
 
-- `POST /api/auth/login`: valida credenciales Argon2id/bcrypt. Con `TWO_FACTOR_ENABLED=true` (por defecto), crea un desafío `AuthChallenge` con código OTP de 6 dígitos con expiración de 10 minutos, lo envía al correo del usuario y retorna `{ requiresTwoFactor: true, challengeToken, emailMasked, expiresInSeconds }`.
+- `POST /api/auth/login`: valida credenciales Argon2id/bcrypt. Con `TWO_FACTOR_ENABLED=true` (por defecto), crea un desafío `AuthChallenge` con código OTP de 6 dígitos con expiración de 10 minutos, lo envía al correo del usuario y retorna `{ requiresTwoFactor: true, challengeToken, emailMasked, expiresInSeconds }`. Únicamente la cuenta semilla `admin@chevymania.local` omite el 2FA y recibe el JWT directo.
 - `POST /api/auth/verify-2fa`: valida `{ challengeToken, code }` (máximo 5 intentos) y retorna `{ token, user }`.
 - `POST /api/auth/resend-2fa`: reenvía un nuevo OTP respetando 30 segundos de espera.
 

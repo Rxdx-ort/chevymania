@@ -3,7 +3,7 @@
 ## Versión 0.3.0
 - Alta y edición de clientes con campo `RFC` obligatorio validado y normalizado a mayúsculas.
 - Registro obligatorio de fotografía al dar de alta un vehículo nuevo (`POST /api/vehicles`, `GET /api/vehicles/:id/photo`), con reemplazo opcional en edición y visor en `CustomersView.vue`.
-- Verificación en dos factores (2FA) por código OTP de 6 dígitos enviado al correo electrónico (`POST /api/auth/verify-2fa`, `POST /api/auth/resend-2fa`) y flujo en `LoginView.vue`.
+- Verificación en dos factores (2FA) por código OTP de 6 dígitos enviado al correo electrónico (`POST /api/auth/verify-2fa`, `POST /api/auth/resend-2fa`) y flujo en `LoginView.vue` (con excepción exclusiva para la cuenta semilla `admin@chevymania.local`).
 - Permisos diferenciados por actor (`RECEPTIONIST`, `ADVISOR`, `TECHNICIAN`, `ADMIN`, `OWNER`).
 - Recepción completa de órdenes (`serviceType`, `mileage`, `fuelLevel`, `vehicleCondition`, `accessories`, `notes`, `billing`), edición auditada de ingreso (`PATCH /api/orders/:id/reception`) y fotografías de recepción/evidencia.
 - Asignación de responsables y entrega interna al área de diagnóstico (`POST /api/orders/:id/handover`).
