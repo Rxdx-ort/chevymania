@@ -498,7 +498,13 @@ async function resendReportEmail(): Promise<void> {
   try {
     const { data } = await api.post<OrderDetail>(`/orders/${props.order._id}/notify`);
     emit('updated', data);
-    emit('notify', 'Informe formal en PDF enviado al correo del cliente.');
+    const lastLog = data.notificationsLog?.[data.notificationsLog.length - 1];
+    if (lastLog?.status === 'FAILED') {
+      localError.value = lastLog.error || 'No fue posible enviar el correo al cliente.';
+      activeTab.value = 'emails';
+    } else {
+      emit('notify', 'Informe formal en PDF enviado al correo del cliente.');
+    }
   } catch (cause) {
     localError.value = errorMessage(cause);
   } finally {
@@ -1203,7 +1209,12 @@ async function resendReportEmail(): Promise<void> {
                   <td class="text-caption">{{ new Date(entry.sentAt).toLocaleString('es-MX') }}</td>
                   <td class="cm-mono text-caption">{{ entry.event }}</td>
                   <td>{{ entry.to }}</td>
-                  <td>{{ entry.subject }}</td>
+                  <td>
+                    <div>{{ entry.subject }}</div>
+                    <div v-if="entry.error" class="text-caption text-error mt-1">
+                      {{ entry.error }}
+                    </div>
+                  </td>
                   <td>
                     <v-chip
                       :color="entry.status === 'SENT' ? 'success' : 'error'"

@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from 'nodemailer';
+import nodemailer, { type TransportOptions, type Transporter } from 'nodemailer';
 import { config } from '../config.js';
 
 export type MailAttachment = {
@@ -33,6 +33,7 @@ function createTransporter(): Transporter {
     host: config.SMTP_HOST,
     port: config.SMTP_PORT,
     secure: config.SMTP_SECURE,
+    family: 4,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
@@ -42,7 +43,7 @@ function createTransporter(): Transporter {
           pass: config.SMTP_PASS ?? '',
         }
       : undefined,
-  });
+  } as TransportOptions);
 }
 
 function getTransporter(): Transporter {
