@@ -30,7 +30,7 @@ Los permisos se resuelven desde `src/auth.ts` por rol (`OWNER`, `ADMIN`, `RECEPT
 - `POST /api/orders/:id/photos`, `GET /api/orders/:id/photos/:photoId`, `DELETE /api/orders/:id/photos/:photoId`: gestión de fotografías de recepción (`RECEPTION`) o evidencia técnica (`DIAGNOSIS`) hasta 5 MB por foto y 12 MB por orden.
 - `POST /api/orders/:id/handover`: asigna técnico/asesor, registra `internalHandover` y transiciona de `RECEIVED` a `DIAGNOSIS`.
 - `PUT /api/orders/:id/checklist`: guarda diagnóstico y puntos del checklist (`category`, `item`, `status`, `finding`, `recommendedService`, `quantity`, `laborCost`, `partsCost`).
-- `POST /api/orders/:id/quotes`: emite una nueva versión de cotización (`v1`, `v2`, ...) derivada del checklist, calcula variación de costos respecto a la versión previa, cambia estado a `PENDING_AUTHORIZATION` y envía correo con el PDF adjunto.
+- `POST /api/orders/:id/quotes`: emite una nueva versión de cotización (`v1`, `v2`, ...) derivada del checklist aplicando 16% de IVA (`subtotal`, `taxRate`, `taxAmount`, `total`), calcula variación de costos respecto a la versión previa, cambia estado a `PENDING_AUTHORIZATION` y envía correo con el PDF adjunto.
 - `POST /api/orders/:id/quotes/:version/respond`: registra `APPROVED` o `REJECTED` (con motivo obligatorio en rechazo) desde `CUSTOMER` o personal con `orders:authorize:record`.
 - `GET /api/orders/:id/pdf` y `POST /api/orders/:id/notify`: generación y envío formal en PDF.
 

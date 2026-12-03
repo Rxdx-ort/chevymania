@@ -63,6 +63,9 @@ export type QuoteVersion = {
   version: number;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED';
   items: QuoteLineItem[];
+  subtotal?: number;
+  taxRate?: number;
+  taxAmount?: number;
   total: number;
   notes: string;
   changesSummary: string;

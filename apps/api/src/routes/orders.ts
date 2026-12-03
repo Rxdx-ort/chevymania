@@ -30,6 +30,16 @@ export const ordersRouter = Router();
 
 const MAX_ORDER_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_ORDER_PHOTOS_BYTES = 12 * 1024 * 1024;
+const VAT_RATE = 0.16;
+
+const roundCurrency = (value: number): number => Math.round(value * 100) / 100;
+
+function calculateQuoteTotals(items: Array<{ subtotal: number }>) {
+  const subtotal = roundCurrency(items.reduce((sum, item) => sum + item.subtotal, 0));
+  const taxAmount = roundCurrency(subtotal * VAT_RATE);
+  const total = roundCurrency(subtotal + taxAmount);
+  return { subtotal, taxRate: VAT_RATE, taxAmount, total };
+}
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   RECEIVED: 'Recibido',
@@ -213,10 +223,17 @@ async function buildPdfForOrder(orderId: string): Promise<Buffer> {
 
   const quoteVersions = ((raw.quoteVersions as Array<Record<string, unknown>>) ?? []).map(q => {
     const decision = q.decision as Record<string, unknown> | undefined;
+    const total = Number(q.total ?? 0);
+    const subtotal = q.subtotal !== undefined ? Number(q.subtotal) : total;
+    const taxRate = q.taxRate !== undefined ? Number(q.taxRate) : VAT_RATE;
+    const taxAmount = q.taxAmount !== undefined ? Number(q.taxAmount) : 0;
     return {
       version: Number(q.version),
       status: String(q.status ?? 'PENDING'),
-      total: Number(q.total ?? 0),
+      subtotal,
+      taxRate,
+      taxAmount,
+      total,
       notes: String(q.notes ?? ''),
       changesSummary: String(q.changesSummary ?? ''),
       createdAt: (q.createdAt as Date) ?? new Date(),
@@ -836,7 +853,7 @@ ordersRouter.post('/:id/quotes', requirePermission('orders:diagnose'), async (re
     });
   }
 
-  const total = derivedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const { subtotal, taxRate, taxAmount, total } = calculateQuoteTotals(derivedItems);
   const previous = order.quoteVersions.reduce<
     { version: number; total: number; items: Array<{ description: string; subtotal: number }> } | undefined
   >((latest, current) => (!latest || current.version > latest.version ? current : latest), undefined);
@@ -854,6 +871,9 @@ ordersRouter.post('/:id/quotes', requirePermission('orders:diagnose'), async (re
     version: nextVersion,
     status: 'PENDING',
     items: derivedItems,
+    subtotal,
+    taxRate,
+    taxAmount,
     total,
     notes: data.notes,
     changesSummary,
@@ -872,16 +892,23 @@ ordersRouter.post('/:id/quotes', requirePermission('orders:diagnose'), async (re
   await order.save();
   await audit(req, 'CREATE_QUOTE_VERSION', 'Order', order.id, undefined, {
     version: nextVersion,
+    subtotal,
+    taxRate,
+    taxAmount,
     total,
     changesSummary,
   });
+
+  const formatMoney = (amount: number) =>
+    `$${amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`;
 
   await notifyOrderCustomer({
     orderId: order.id,
     event: 'QUOTE_ISSUED',
     eventTitle: `Diagnóstico y cotización v${nextVersion} disponibles`,
-    summary: `Se generó la versión v${nextVersion} de la cotización derivada de la inspección técnica por un total de $${total.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN.`,
+    summary: `Se generó la versión v${nextVersion} de la cotización derivada de la inspección técnica por un total de ${formatMoney(total)} (incluye 16% de IVA).`,
     highlights: [
+      `Subtotal: ${formatMoney(subtotal)} · IVA (16%): ${formatMoney(taxAmount)} · Total: ${formatMoney(total)}`,
       changesSummary,
       ...(data.notes ? [`Notas del técnico: ${data.notes}`] : []),
       'Puedes autorizar o rechazar esta cotización desde tu portal de cliente.',

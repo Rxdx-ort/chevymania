@@ -20,7 +20,7 @@ La navegación (`App.vue`), las rutas (`router.ts`) y las acciones rápidas del 
   - Recepción completa (`serviceType`, kilometraje, nivel de combustible, estado del vehículo, accesorios, observaciones, facturación opcional y fotografías de recepción).
   - Edición de datos de ingreso con confirmación explícita (`ConfirmEditDialog.vue`).
   - Asignación de técnico/asesor y entrega interna al área de diagnóstico.
-  - Checklist técnico de inspección con hallazgos, servicios recomendados, evidencia fotográfica y emisión de cotizaciones versionadas (`v1`, `v2`, ...).
+  - Checklist técnico de inspección con hallazgos, servicios recomendados, evidencia fotográfica y emisión de cotizaciones versionadas (`v1`, `v2`, ...) con desglose de subtotal, IVA (16%) y total.
   - Registro de autorización o rechazo por versión para personal autorizado (`orders:authorize:record`) y para `CUSTOMER` sobre sus propias órdenes.
   - Descarga/visualización de PDF formal e historial de correos enviados.
 - **Roles (`RolesView.vue`)**: catálogo de roles del sistema (`roles:read`).

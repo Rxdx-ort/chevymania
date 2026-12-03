@@ -369,8 +369,13 @@ describe('órdenes: recepción, entrega interna, checklist, cotizaciones y PDF',
 
     expect(quoteRes.status).toBe(201);
     expect(orderDoc.status).toBe('PENDING_AUTHORIZATION');
-    expect(orderDoc.quote).toBe(2300);
-    expect((orderDoc.quoteVersions as Array<Record<string, unknown>>)).toHaveLength(1);
+    expect(orderDoc.quote).toBe(2668);
+    const versions = orderDoc.quoteVersions as Array<Record<string, unknown>>;
+    expect(versions).toHaveLength(1);
+    expect(versions[0]?.subtotal).toBe(2300);
+    expect(versions[0]?.taxRate).toBe(0.16);
+    expect(versions[0]?.taxAmount).toBe(368);
+    expect(versions[0]?.total).toBe(2668);
     expect(mailSpy).toHaveBeenCalledTimes(1);
     expect(mailSpy.mock.calls[0]?.[0]?.pdfBuffer?.subarray(0, 5).toString('utf8')).toBe('%PDF-');
 
@@ -431,7 +436,10 @@ describe('órdenes: recepción, entrega interna, checklist, cotizaciones y PDF',
         {
           version: 1,
           status: 'PENDING',
-          total: 1000,
+          subtotal: 1000,
+          taxRate: 0.16,
+          taxAmount: 160,
+          total: 1160,
           notes: 'Tiempo estimado 2 horas',
           changesSummary: 'Emisión inicial (1 concepto)',
           createdAt: new Date(),

@@ -72,6 +72,9 @@ export type OrderPdfInput = {
   quoteVersions: Array<{
     version: number;
     status: string;
+    subtotal?: number;
+    taxRate?: number;
+    taxAmount?: number;
     total: number;
     notes: string;
     changesSummary: string;
@@ -279,6 +282,12 @@ export async function generateOrderPdf(input: OrderPdfInput): Promise<Buffer> {
         doc.font('Helvetica-Bold').fontSize(10).fillColor('#1e1b4b').text(
           `Cotización v${quote.version} — ${quoteStatusText[quote.status] ?? quote.status} — Total: ${money(quote.total)}`,
         );
+        if (quote.subtotal !== undefined || quote.taxAmount !== undefined) {
+          const vatPct = Math.round((quote.taxRate ?? 0.16) * 100);
+          doc.font('Helvetica').fontSize(8.5).fillColor('#1e293b').text(
+            `Subtotal: ${money(quote.subtotal ?? quote.total)}   |   IVA (${vatPct}%): ${money(quote.taxAmount ?? 0)}   |   Total con IVA: ${money(quote.total)}`,
+          );
+        }
         doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(
           `Emitida: ${fmtDate(quote.createdAt)}${quote.createdByName ? ` por ${quote.createdByName}` : ''}`,
         );

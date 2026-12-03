@@ -122,7 +122,7 @@ const diagnosisPhotos = computed(
   () => props.order?.photos?.filter(photo => photo.stage === 'DIAGNOSIS') ?? [],
 );
 
-const checklistDerivedTotal = computed(() =>
+const checklistDerivedSubtotal = computed(() =>
   checklistRows.value
     .filter(
       item => item.recommendedService.trim() || Number(item.laborCost) > 0 || Number(item.partsCost) > 0,
@@ -132,6 +132,11 @@ const checklistDerivedTotal = computed(() =>
         sum + (Number(item.quantity) || 1) * ((Number(item.laborCost) || 0) + (Number(item.partsCost) || 0)),
       0,
     ),
+);
+
+const checklistDerivedVat = computed(() => Math.round(checklistDerivedSubtotal.value * 0.16 * 100) / 100);
+const checklistDerivedTotal = computed(
+  () => Math.round((checklistDerivedSubtotal.value + checklistDerivedVat.value) * 100) / 100,
 );
 
 const sortedQuoteVersions = computed(() =>
@@ -851,9 +856,17 @@ async function resendReportEmail(): Promise<void> {
             <v-sheet class="pa-4 rounded-lg border mb-4">
               <div class="d-flex flex-wrap justify-space-between align-center ga-2 mb-3">
                 <div class="cm-kicker">INSPECCIÓN TÉCNICA Y SERVICIOS RECOMENDADOS</div>
-                <v-chip color="primary" size="small" variant="tonal">
-                  Total estimado checklist: {{ formatCurrency(checklistDerivedTotal) }}
-                </v-chip>
+                <div class="d-flex flex-wrap ga-2">
+                  <v-chip color="secondary" size="small" variant="outlined">
+                    Subtotal: {{ formatCurrency(checklistDerivedSubtotal) }}
+                  </v-chip>
+                  <v-chip color="secondary" size="small" variant="outlined">
+                    IVA (16%): {{ formatCurrency(checklistDerivedVat) }}
+                  </v-chip>
+                  <v-chip color="primary" size="small" variant="tonal">
+                    Total c/ IVA: {{ formatCurrency(checklistDerivedTotal) }}
+                  </v-chip>
+                </div>
               </div>
 
               <v-textarea
@@ -1089,7 +1102,13 @@ async function resendReportEmail(): Promise<void> {
                     {{ quoteStatusLabel(quote.status) }}
                   </v-chip>
                 </div>
-                <span class="text-h6 font-weight-bold text-primary">{{ formatCurrency(quote.total) }}</span>
+                <div class="text-right">
+                  <div class="text-caption text-medium-emphasis">
+                    Subtotal: {{ formatCurrency(quote.subtotal ?? quote.total) }} ·
+                    IVA ({{ Math.round((quote.taxRate ?? 0.16) * 100) }}%): {{ formatCurrency(quote.taxAmount ?? 0) }}
+                  </div>
+                  <span class="text-h6 font-weight-bold text-primary">{{ formatCurrency(quote.total) }}</span>
+                </div>
               </div>
 
               <div class="text-caption text-medium-emphasis mb-2">

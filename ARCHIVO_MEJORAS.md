@@ -7,7 +7,7 @@
 - Permisos diferenciados por actor (`RECEPTIONIST`, `ADVISOR`, `TECHNICIAN`, `ADMIN`, `OWNER`).
 - Recepción completa de órdenes (`serviceType`, `mileage`, `fuelLevel`, `vehicleCondition`, `accessories`, `notes`, `billing`), edición auditada de ingreso (`PATCH /api/orders/:id/reception`) y fotografías de recepción/evidencia.
 - Asignación de responsables y entrega interna al área de diagnóstico (`POST /api/orders/:id/handover`).
-- Checklist técnico de inspección con hallazgos, servicios recomendados, emisión de cotizaciones versionadas (`v1`, `v2`, ...) y registro de autorización o rechazo por versión.
+- Checklist técnico de inspección con hallazgos, servicios recomendados, emisión de cotizaciones versionadas (`v1`, `v2`, ...) con cálculo automático de IVA del 16% (`subtotal`, `taxAmount`, `total`) y registro de autorización o rechazo por versión.
 - Generación de PDF formal de orden + checklist + cotización versionada (`GET /api/orders/:id/pdf`) y notificaciones por correo electrónico con PDF adjunto vía SMTP configurable.
 
 ## Versión 0.2.0
