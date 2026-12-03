@@ -6,7 +6,7 @@ Versión `0.3.0` · Express, TypeScript, Zod, Mongoose, Nodemailer y PDFKit.
 
 - `src/app.ts`: configuración Express, CORS, Helmet, autenticación y manejo global de errores (`ZodError` -> `422`, `CastError` -> `400`, JSON inválido -> `400`, duplicado `11000` -> `409`).
 - `src/routes/`: módulos separados para `auth` (incluye 2FA por correo), `users`, `customers`, `vehicles`, `orders` (recepción, fotos, entrega interna, checklist, cotizaciones versionadas, PDF y notificaciones), `roles`, `workshops` (incluye `/api/locations`) y `audit`.
-- `src/services/`: `mailer.ts` (envío SMTP / modo JSON en desarrollo/pruebas) y `pdf.ts` (generación formal con `pdfkit`).
+- `src/services/`: `mailer.ts` (envío por API HTTPS de Resend con `RESEND_API_KEY`, SMTP con `nodemailer` o modo simulado en desarrollo/pruebas) y `pdf.ts` (generación formal con `pdfkit`).
 - `src/schemas.ts`: esquemas Zod y constructores compartidos.
 
 ## Permisos y roles

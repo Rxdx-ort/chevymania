@@ -133,7 +133,14 @@ authRouter.post('/login', async (req, res) => {
     lastSentAt: now,
   });
 
-  await sendTwoFactorCodeEmail(user.email, displayName(user), code, 10);
+  try {
+    await sendTwoFactorCodeEmail(user.email, displayName(user), code, 10);
+  } catch (err) {
+    console.error(`[MAIL-ERROR] 2FA login (${user.email}):`, err);
+    return res.status(503).json({
+      error: 'No fue posible enviar el código de verificación al correo. Revisa la configuración de correo del servidor.',
+    });
+  }
   await audit(req, 'LOGIN_2FA_CHALLENGE', 'User', user.id);
 
   return res.json({
@@ -240,7 +247,14 @@ authRouter.post('/resend-2fa', async (req, res) => {
   challenge.lastSentAt = now;
   await challenge.save();
 
-  await sendTwoFactorCodeEmail(user.email, displayName(user), code, 10);
+  try {
+    await sendTwoFactorCodeEmail(user.email, displayName(user), code, 10);
+  } catch (err) {
+    console.error(`[MAIL-ERROR] 2FA resend (${user.email}):`, err);
+    return res.status(503).json({
+      error: 'No fue posible reenviar el código de verificación al correo.',
+    });
+  }
   await audit(req, 'LOGIN_2FA_RESENT', 'User', user.id);
 
   return res.json({

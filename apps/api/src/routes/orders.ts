@@ -365,7 +365,7 @@ async function notifyOrderCustomer(params: {
 
   try {
     const pdfBuffer = params.includePdf ? await buildPdfForOrder(order.id) : undefined;
-    await sendOrderNotificationEmail({
+    const mailResult = await sendOrderNotificationEmail({
       to: customer.email,
       customerName: customer.name ?? 'Cliente',
       orderFolio: order.folio,
@@ -375,14 +375,26 @@ async function notifyOrderCustomer(params: {
       highlights: params.highlights,
       pdfBuffer,
     });
-    order.notificationsLog.push({
-      event: params.event,
-      to: customer.email,
-      subject,
-      sentAt: new Date(),
-      status: 'SENT',
-    });
+    if (mailResult?.simulated) {
+      order.notificationsLog.push({
+        event: params.event,
+        to: customer.email,
+        subject,
+        sentAt: new Date(),
+        status: 'FAILED',
+        error: 'Servicio de correo no configurado (falta RESEND_API_KEY o SMTP_HOST)',
+      });
+    } else {
+      order.notificationsLog.push({
+        event: params.event,
+        to: customer.email,
+        subject,
+        sentAt: new Date(),
+        status: 'SENT',
+      });
+    }
   } catch (err) {
+    console.error(`[MAIL-ERROR] Orden ${order.folio} (${params.event}):`, err);
     order.notificationsLog.push({
       event: params.event,
       to: customer.email,

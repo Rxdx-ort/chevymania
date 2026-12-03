@@ -158,6 +158,7 @@ describe('autenticación 2FA por código al correo', () => {
     let capturedCode = '';
     vi.spyOn(mailer, 'sendTwoFactorCodeEmail').mockImplementation(async (_to, _name, code) => {
       capturedCode = code;
+      return { messageId: 'otp-test' };
     });
 
     vi.spyOn(AuthChallenge, 'create').mockImplementation((async (doc: Record<string, unknown>) => {
@@ -360,7 +361,7 @@ describe('órdenes: recepción, entrega interna, checklist, cotizaciones y PDF',
 
     const mailSpy = vi
       .spyOn(mailer, 'sendOrderNotificationEmail')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ messageId: 'order-mail-test' });
 
     const quoteRes = await invokeApp('POST', `/api/orders/${orderId}/quotes`, {
       token: technicianToken,
@@ -460,5 +461,38 @@ describe('órdenes: recepción, entrega interna, checklist, cotizaciones y PDF',
 
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
     expect(buffer.length).toBeGreaterThan(1000);
+  });
+
+  it('envía correos y adjuntos PDF correctamente mediante Resend HTTPS API', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ id: 're_123' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    const result = await mailer.sendViaResend('re_test_key', 'Chevymania <noreply@chevymania.com>', {
+      to: 'cliente@ejemplo.com',
+      subject: 'Cotización lista',
+      text: 'Texto plano',
+      html: '<p>HTML</p>',
+      attachments: [
+        {
+          filename: 'orden-CM-1.pdf',
+          content: Buffer.from('%PDF-1.4'),
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+
+    expect(result.messageId).toBe('re_123');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe('https://api.resend.com/emails');
+    const parsedBody = JSON.parse(String(init?.body)) as {
+      attachments: Array<{ filename: string; content: string }>;
+    };
+    expect(parsedBody.attachments[0]?.filename).toBe('orden-CM-1.pdf');
+    expect(parsedBody.attachments[0]?.content).toBe(Buffer.from('%PDF-1.4').toString('base64'));
   });
 });

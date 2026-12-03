@@ -17,6 +17,13 @@ export type SendMailOptions = {
 
 let cachedTransporter: Transporter | null = null;
 
+export function getMailMode(): 'RESEND' | 'SMTP' | 'SIMULATED' {
+  if (process.env.VITEST) return 'SIMULATED';
+  if (config.RESEND_API_KEY) return 'RESEND';
+  if (config.SMTP_HOST) return 'SMTP';
+  return 'SIMULATED';
+}
+
 function createTransporter(): Transporter {
   if (!config.SMTP_HOST || process.env.VITEST) {
     return nodemailer.createTransport({ jsonTransport: true });
@@ -26,6 +33,9 @@ function createTransporter(): Transporter {
     host: config.SMTP_HOST,
     port: config.SMTP_PORT,
     secure: config.SMTP_SECURE,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: config.SMTP_USER
       ? {
           user: config.SMTP_USER,
@@ -51,7 +61,48 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-export async function sendMail(options: SendMailOptions): Promise<{ messageId: string }> {
+export async function sendViaResend(
+  apiKey: string,
+  from: string,
+  options: SendMailOptions,
+): Promise<{ messageId: string }> {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [options.to],
+      subject: options.subject,
+      text: options.text,
+      html: options.html,
+      attachments: options.attachments?.map(att => ({
+        filename: att.filename,
+        content: att.content.toString('base64'),
+      })),
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Resend API error (${response.status}): ${errorText}`);
+  }
+
+  const data = (await response.json()) as { id?: string };
+  return { messageId: data.id ?? 'resend' };
+}
+
+export async function sendMail(
+  options: SendMailOptions,
+): Promise<{ messageId: string; simulated?: boolean }> {
+  const mode = getMailMode();
+
+  if (mode === 'RESEND' && config.RESEND_API_KEY) {
+    return sendViaResend(config.RESEND_API_KEY, config.SMTP_FROM, options);
+  }
+
   const transporter = getTransporter();
   const info = await transporter.sendMail({
     from: config.SMTP_FROM,
@@ -62,8 +113,11 @@ export async function sendMail(options: SendMailOptions): Promise<{ messageId: s
     attachments: options.attachments,
   });
 
-  if (!config.SMTP_HOST && !process.env.VITEST) {
-    console.info(`[MAIL-DEV] Para: ${options.to} | Asunto: ${options.subject}\n${options.text}`);
+  if (mode === 'SIMULATED' && !process.env.VITEST) {
+    console.warn(
+      `[MAIL-SIMULADO] Correo NO enviado a ${options.to} (configura RESEND_API_KEY o SMTP_HOST/SMTP_USER/SMTP_PASS). Asunto: ${options.subject}\n${options.text}`,
+    );
+    return { messageId: info.messageId, simulated: true };
   }
 
   return { messageId: info.messageId };
@@ -74,11 +128,11 @@ export async function sendTwoFactorCodeEmail(
   userName: string,
   code: string,
   expiresMinutes = 10,
-): Promise<void> {
+): Promise<{ messageId: string; simulated?: boolean }> {
   const safeName = escapeHtml(userName || 'Usuario');
   const safeCode = escapeHtml(code);
 
-  await sendMail({
+  return sendMail({
     to,
     subject: 'Código de verificación Chevymania (2FA)',
     text: `Hola ${userName || 'Usuario'}, tu código de verificación de dos factores es: ${code}. Expira en ${expiresMinutes} minutos.`,
@@ -105,7 +159,7 @@ export async function sendOrderNotificationEmail(params: {
   summary: string;
   highlights?: string[];
   pdfBuffer?: Buffer;
-}): Promise<void> {
+}): Promise<{ messageId: string; simulated?: boolean }> {
   const safeName = escapeHtml(params.customerName);
   const safeFolio = escapeHtml(params.orderFolio);
   const safeVehicle = escapeHtml(params.vehicleLabel);
@@ -117,7 +171,7 @@ export async function sendOrderNotificationEmail(params: {
 
   const textHighlights = (params.highlights ?? []).map(item => `- ${item}`).join('\n');
 
-  await sendMail({
+  return sendMail({
     to: params.to,
     subject: `[Chevymania ${params.orderFolio}] ${params.eventTitle}`,
     text: `Hola ${params.customerName},\n\nOrden: ${params.orderFolio}\nVehículo: ${params.vehicleLabel}\n\n${params.summary}\n${textHighlights ? `\n${textHighlights}\n` : ''}\nPuedes consultar el detalle y autorizar cotizaciones en el portal de Chevymania.`,
