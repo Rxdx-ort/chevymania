@@ -49,6 +49,7 @@ async function run(): Promise<void> {
       name: 'Cliente Demo',
       phone: '5555555555',
       email: clientUser.email,
+      rfc: 'XAXX010101000',
     },
     { upsert: true, new: true },
   );

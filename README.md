@@ -1,13 +1,13 @@
 # Chevymania
 
-Versión `0.2.0`. Sistema de gestión de taller con API REST en Express y TypeScript, MongoDB y un frontend Vue 3/Vuetify.
+Versión `0.3.0`. Sistema de gestión de taller con API REST en Express y TypeScript, MongoDB y un frontend Vue 3/Vuetify.
 
 ## Alcance funcional
 
-- Autenticación con JWT, registro público como invitado y acceso según rol.
-- Administración de clientes, vehículos y órdenes de reparación.
-- Registro de vehículos asociado a un cliente existente.
-- Consulta de vehículos y órdenes propia para usuarios con rol `CUSTOMER`.
+- Autenticación con JWT, verificación en dos factores (2FA) por código OTP al correo, registro público como invitado y acceso granular por rol.
+- Administración de clientes, vehículos y órdenes de reparación con datos completos de recepción, fotografías e historial de entrega interna.
+- Diagnóstico técnico mediante checklist de inspección, evidencia fotográfica, cotizaciones versionadas (`v1`, `v2`, ...), generación de PDF formal y notificaciones por correo al cliente.
+- Consulta de vehículos, órdenes, PDF y aprobación/rechazo de cotizaciones para usuarios con rol `CUSTOMER`.
 - Auditoría de las operaciones relevantes.
 
 ## Requisitos

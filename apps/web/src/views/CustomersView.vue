@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, errorMessage } from '../api';
 import ConfirmEditDialog from '../components/ConfirmEditDialog.vue';
 
-type Customer = { _id: string; name: string; email: string; phone: string };
+type Customer = { _id: string; name: string; email: string; phone: string; rfc?: string };
 type Vehicle = {
   _id: string;
   plate: string;
@@ -13,9 +13,13 @@ type Vehicle = {
   model: string;
   year: number;
   color: string;
+  hasPhoto?: boolean;
   customerId?: Customer;
 };
-type VehicleForm = Omit<Vehicle, '_id' | 'customerId'> & { customerId: string };
+type VehicleForm = Omit<Vehicle, '_id' | 'customerId' | 'hasPhoto'> & { customerId: string };
+
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+const RFC_REGEX = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i;
 
 const route = useRoute();
 const currentYear = new Date().getFullYear();
@@ -31,7 +35,13 @@ const editConfirmation = ref(false);
 const editingVehicleId = ref<string | null>(null);
 const editingCustomerId = ref<string | null>(null);
 
-const customer = ref({ name: '', email: '', phone: '' });
+const vehiclePhotoFile = ref<File | null>(null);
+const vehiclePhotoPreview = ref('');
+const photoModalOpen = ref(false);
+const photoModalUrl = ref('');
+const photoModalTitle = ref('');
+
+const customer = ref({ name: '', email: '', phone: '', rfc: '' });
 const vehicle = ref<VehicleForm>({
   customerId: '',
   plate: '',
@@ -43,6 +53,8 @@ const vehicle = ref<VehicleForm>({
 });
 
 const required = (value: unknown) => !!String(value ?? '').trim() || 'Campo obligatorio';
+const rfcRule = (value: string) =>
+  RFC_REGEX.test(String(value ?? '').trim()) || 'RFC inválido (12 o 13 caracteres)';
 const yearRule = (value: number) =>
   (Number.isInteger(Number(value)) && Number(value) >= 1886 && Number(value) <= currentYear + 1) ||
   `Año entre 1886 y ${currentYear + 1}`;
@@ -51,7 +63,7 @@ const filteredCustomers = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   if (!q) return customers.value;
   return customers.value.filter(item =>
-    `${item.name} ${item.email} ${item.phone}`.toLowerCase().includes(q),
+    `${item.name} ${item.email} ${item.phone} ${item.rfc || ''}`.toLowerCase().includes(q),
   );
 });
 
@@ -65,19 +77,62 @@ const filteredVehicles = computed(() => {
   );
 });
 
+function readFileAsBase64(selected: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIndex = result.indexOf(',');
+      resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('No fue posible leer la fotografía seleccionada.'));
+    reader.readAsDataURL(selected);
+  });
+}
+
+function clearVehiclePhotoPreview(): void {
+  if (vehiclePhotoPreview.value) {
+    URL.revokeObjectURL(vehiclePhotoPreview.value);
+    vehiclePhotoPreview.value = '';
+  }
+}
+
+function clearPhotoModal(): void {
+  if (photoModalUrl.value) {
+    URL.revokeObjectURL(photoModalUrl.value);
+    photoModalUrl.value = '';
+  }
+}
+
+function onVehiclePhotoChange(value: File | File[] | null): void {
+  const selected = Array.isArray(value) ? (value[0] ?? null) : value;
+  vehiclePhotoFile.value = selected;
+  clearVehiclePhotoPreview();
+  if (selected) {
+    vehiclePhotoPreview.value = URL.createObjectURL(selected);
+  }
+}
+
 function resetCustomer(): void {
   editingCustomerId.value = null;
-  customer.value = { name: '', email: '', phone: '' };
+  customer.value = { name: '', email: '', phone: '', rfc: '' };
 }
 
 function openCustomerEditor(item: Customer): void {
   editingCustomerId.value = item._id;
-  customer.value = { name: item.name, email: item.email, phone: item.phone };
+  customer.value = {
+    name: item.name,
+    email: item.email,
+    phone: item.phone,
+    rfc: item.rfc ?? '',
+  };
   customerDialog.value = true;
 }
 
 function resetVehicle(): void {
   editingVehicleId.value = null;
+  vehiclePhotoFile.value = null;
+  clearVehiclePhotoPreview();
   vehicle.value = {
     customerId: '',
     plate: '',
@@ -91,6 +146,8 @@ function resetVehicle(): void {
 
 function openVehicleEditor(item: Vehicle): void {
   editingVehicleId.value = item._id;
+  vehiclePhotoFile.value = null;
+  clearVehiclePhotoPreview();
   vehicle.value = {
     customerId: item.customerId?._id || '',
     plate: item.plate,
@@ -101,6 +158,19 @@ function openVehicleEditor(item: Vehicle): void {
     color: item.color,
   };
   vehicleDialog.value = true;
+}
+
+async function viewVehiclePhoto(item: Vehicle): Promise<void> {
+  error.value = '';
+  clearPhotoModal();
+  try {
+    const res = await api.get<Blob>(`/vehicles/${item._id}/photo`, { responseType: 'blob' });
+    photoModalUrl.value = URL.createObjectURL(res.data);
+    photoModalTitle.value = `${item.plate} · ${item.brand} ${item.model} (${item.year})`;
+    photoModalOpen.value = true;
+  } catch (cause) {
+    error.value = errorMessage(cause);
+  }
 }
 
 async function load(): Promise<void> {
@@ -117,17 +187,30 @@ async function load(): Promise<void> {
 }
 
 async function saveCustomer(): Promise<void> {
-  if (!customer.value.name.trim() || !customer.value.email.trim() || !customer.value.phone.trim()) {
-    error.value = 'Completa nombre, correo y teléfono del cliente.';
+  if (
+    !customer.value.name.trim() ||
+    !customer.value.email.trim() ||
+    !customer.value.phone.trim() ||
+    !customer.value.rfc.trim()
+  ) {
+    error.value = 'Completa nombre, RFC, correo y teléfono del cliente.';
+    return;
+  }
+  if (!RFC_REGEX.test(customer.value.rfc.trim())) {
+    error.value = 'El RFC del cliente no tiene un formato válido.';
     return;
   }
   error.value = '';
   try {
+    const payload = {
+      ...customer.value,
+      rfc: customer.value.rfc.trim().toUpperCase(),
+    };
     if (editingCustomerId.value) {
-      await api.patch(`/customers/${editingCustomerId.value}`, customer.value);
+      await api.patch(`/customers/${editingCustomerId.value}`, payload);
       saved.value = 'Cliente actualizado correctamente.';
     } else {
-      await api.post('/customers', customer.value);
+      await api.post('/customers', payload);
       saved.value = 'Cliente creado correctamente.';
     }
     customerDialog.value = false;
@@ -143,6 +226,14 @@ function requestVehicleSave(): void {
     error.value = 'Completa todos los datos del vehículo y selecciona un cliente.';
     return;
   }
+  if (!editingVehicleId.value && !vehiclePhotoFile.value) {
+    error.value = 'Selecciona una fotografía del vehículo.';
+    return;
+  }
+  if (vehiclePhotoFile.value && vehiclePhotoFile.value.size > MAX_PHOTO_BYTES) {
+    error.value = 'La fotografía del vehículo no debe superar 15 MB.';
+    return;
+  }
   if (editingVehicleId.value) editConfirmation.value = true;
   else void saveVehicle();
 }
@@ -150,11 +241,21 @@ function requestVehicleSave(): void {
 async function saveVehicle(): Promise<void> {
   error.value = '';
   try {
+    const photo = vehiclePhotoFile.value
+      ? {
+          data: await readFileAsBase64(vehiclePhotoFile.value),
+          mimeType: vehiclePhotoFile.value.type || 'image/jpeg',
+        }
+      : undefined;
+
     if (editingVehicleId.value) {
-      await api.patch(`/vehicles/${editingVehicleId.value}`, vehicle.value);
+      await api.patch(`/vehicles/${editingVehicleId.value}`, {
+        ...vehicle.value,
+        ...(photo ? { photo } : {}),
+      });
       saved.value = 'Ficha del vehículo actualizada';
     } else {
-      await api.post('/vehicles', vehicle.value);
+      await api.post('/vehicles', { ...vehicle.value, photo });
       saved.value = 'Vehículo registrado y asociado al cliente';
     }
     vehicleDialog.value = false;
@@ -178,6 +279,10 @@ watch(
 );
 
 onMounted(load);
+onBeforeUnmount(() => {
+  clearVehiclePhotoPreview();
+  clearPhotoModal();
+});
 </script>
 
 <template>
@@ -186,7 +291,7 @@ onMounted(load);
       <div class="cm-kicker mb-1">DIRECTORIO Y FLOTA</div>
       <h1 class="cm-page-title">Clientes & Vehículos</h1>
       <p class="cm-page-subtitle">
-        Gestiona el padrón de clientes y sus fichas vehiculares con VIN verificado.
+        Gestiona el padrón de clientes con RFC y sus fichas vehiculares con VIN y fotografía.
       </p>
     </div>
 
@@ -237,7 +342,7 @@ onMounted(load);
           v-model="searchQuery"
           density="compact"
           hide-details
-          label="Filtrar por nombre, placa o VIN"
+          label="Filtrar por nombre, RFC, placa o VIN"
           prepend-inner-icon="mdi-magnify"
         />
       </v-card>
@@ -268,7 +373,9 @@ onMounted(load);
               </v-avatar>
             </template>
             <v-list-item-title class="font-weight-semibold">{{ item.name }}</v-list-item-title>
-            <v-list-item-subtitle>{{ item.email }} · {{ item.phone }}</v-list-item-subtitle>
+            <v-list-item-subtitle>
+              <span v-if="item.rfc" class="cm-mono">{{ item.rfc }} · </span>{{ item.email }} · {{ item.phone }}
+            </v-list-item-subtitle>
             <template #append>
               <v-btn
                 aria-label="Editar cliente"
@@ -303,6 +410,7 @@ onMounted(load);
               <th>VIN</th>
               <th>Color</th>
               <th>Cliente</th>
+              <th>Foto</th>
               <th class="text-right">Acción</th>
             </tr>
           </thead>
@@ -321,6 +429,21 @@ onMounted(load);
               </td>
               <td>{{ item.color }}</td>
               <td>{{ item.customerId?.name || '—' }}</td>
+              <td>
+                <v-btn
+                  v-if="item.hasPhoto"
+                  color="success"
+                  prepend-icon="mdi-image-outline"
+                  size="x-small"
+                  variant="tonal"
+                  @click="viewVehiclePhoto(item)"
+                >
+                  Ver foto
+                </v-btn>
+                <v-chip v-else color="secondary" size="x-small" variant="tonal">
+                  Sin foto
+                </v-chip>
+              </td>
               <td class="text-right">
                 <v-btn
                   prepend-icon="mdi-pencil-outline"
@@ -333,7 +456,7 @@ onMounted(load);
               </td>
             </tr>
             <tr v-if="!filteredVehicles.length">
-              <td class="text-center text-medium-emphasis py-6" colspan="6">
+              <td class="text-center text-medium-emphasis py-6" colspan="7">
                 No hay vehículos para mostrar.
               </td>
             </tr>
@@ -350,9 +473,16 @@ onMounted(load);
         {{ editingCustomerId ? 'Editar cliente' : 'Nuevo cliente' }}
       </v-card-title>
       <v-card-text class="pt-3">
-        <v-text-field v-model="customer.name" class="mb-2" label="Nombre completo" />
-        <v-text-field v-model="customer.email" class="mb-2" label="Correo" type="email" />
-        <v-text-field v-model="customer.phone" label="Teléfono" />
+        <v-text-field v-model="customer.name" class="mb-2" label="Nombre completo" :rules="[required]" />
+        <v-text-field
+          v-model="customer.rfc"
+          class="mb-2"
+          label="RFC"
+          :rules="[required, rfcRule]"
+          @update:model-value="value => (customer.rfc = String(value ?? '').toUpperCase())"
+        />
+        <v-text-field v-model="customer.email" class="mb-2" label="Correo" :rules="[required]" type="email" />
+        <v-text-field v-model="customer.phone" label="Teléfono" :rules="[required]" />
       </v-card-text>
       <v-card-actions class="px-4 pb-4">
         <v-spacer />
@@ -363,13 +493,15 @@ onMounted(load);
   </v-dialog>
 
   <!-- Vehicle Dialog -->
-  <v-dialog v-model="vehicleDialog" max-width="560">
+  <v-dialog v-model="vehicleDialog" max-width="560" scrollable>
     <v-card class="cm-card pa-2">
       <v-card-title class="font-weight-bold">
         {{ editingVehicleId ? 'Editar ficha de vehículo' : 'Nuevo vehículo' }}
       </v-card-title>
-      <v-card-text class="pt-2">
-        <p class="text-body-2 text-medium-emphasis mb-4">Todos los campos son obligatorios.</p>
+      <v-card-text class="pt-2" style="max-height: 75vh; overflow-y: auto">
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          {{ editingVehicleId ? 'Actualiza los datos o reemplaza la fotografía si lo deseas.' : 'Todos los campos y la fotografía son obligatorios.' }}
+        </p>
         <v-select
           v-model="vehicle.customerId"
           class="mb-2"
@@ -408,12 +540,36 @@ onMounted(load);
             <v-text-field v-model="vehicle.color" label="Color" :rules="[required]" />
           </v-col>
         </v-row>
+
+        <v-file-input
+          accept="image/*"
+          class="mt-2"
+          :label="editingVehicleId ? 'Nueva fotografía del vehículo (opcional)' : 'Fotografía del vehículo (máx. 15 MB)'"
+          prepend-icon="mdi-camera-outline"
+          @update:model-value="onVehiclePhotoChange"
+        />
+        <div v-if="vehiclePhotoPreview" class="cm-photo-preview mt-2">
+          <img alt="Vista previa del vehículo" :src="vehiclePhotoPreview" />
+        </div>
       </v-card-text>
       <v-card-actions class="px-4 pb-4">
         <v-spacer />
         <v-btn variant="text" @click="vehicleDialog = false; resetVehicle()">Cancelar</v-btn>
         <v-btn color="primary" variant="flat" @click="requestVehicleSave">Guardar</v-btn>
       </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <!-- Vehicle Photo Viewer Modal -->
+  <v-dialog v-model="photoModalOpen" max-width="640" @update:model-value="v => !v && clearPhotoModal()">
+    <v-card class="cm-card pa-2">
+      <v-card-title class="d-flex justify-space-between align-center">
+        <span class="text-subtitle-1 font-weight-bold">{{ photoModalTitle }}</span>
+        <v-btn icon="mdi-close" variant="text" @click="photoModalOpen = false; clearPhotoModal()" />
+      </v-card-title>
+      <v-card-text>
+        <v-img v-if="photoModalUrl" class="rounded-lg" max-height="420" :src="photoModalUrl" />
+      </v-card-text>
     </v-card>
   </v-dialog>
 
@@ -428,5 +584,19 @@ onMounted(load);
 .cm-customer-row {
   border: 1px solid var(--cm-border);
   background: rgba(148, 163, 184, 0.03);
+}
+
+.cm-photo-preview {
+  border: 1px solid var(--cm-border);
+  border-radius: 12px;
+  overflow: hidden;
+  max-height: 180px;
+}
+
+.cm-photo-preview img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
 }
 </style>

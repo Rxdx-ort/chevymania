@@ -1,5 +1,15 @@
 # Archivo histórico de mejoras — Chevymania
 
+## Versión 0.3.0
+- Alta y edición de clientes con campo `RFC` obligatorio validado y normalizado a mayúsculas.
+- Registro obligatorio de fotografía al dar de alta un vehículo nuevo (`POST /api/vehicles`, `GET /api/vehicles/:id/photo`), con reemplazo opcional en edición y visor en `CustomersView.vue`.
+- Verificación en dos factores (2FA) por código OTP de 6 dígitos enviado al correo electrónico (`POST /api/auth/verify-2fa`, `POST /api/auth/resend-2fa`) y flujo en `LoginView.vue`.
+- Permisos diferenciados por actor (`RECEPTIONIST`, `ADVISOR`, `TECHNICIAN`, `ADMIN`, `OWNER`).
+- Recepción completa de órdenes (`serviceType`, `mileage`, `fuelLevel`, `vehicleCondition`, `accessories`, `notes`, `billing`), edición auditada de ingreso (`PATCH /api/orders/:id/reception`) y fotografías de recepción/evidencia.
+- Asignación de responsables y entrega interna al área de diagnóstico (`POST /api/orders/:id/handover`).
+- Checklist técnico de inspección con hallazgos, servicios recomendados, emisión de cotizaciones versionadas (`v1`, `v2`, ...) y registro de autorización o rechazo por versión.
+- Generación de PDF formal de orden + checklist + cotización versionada (`GET /api/orders/:id/pdf`) y notificaciones por correo electrónico con PDF adjunto vía SMTP configurable.
+
 ## Versión 0.2.0
 - Pantallas de inicio de sesión y registro público de invitados con validación de cliente, indicadores de carga y mensajes claros de éxito o error.
 - Sesión persistente y segura en la SPA: rutas protegidas, redirección al destino solicitado, cierre de sesión y expiración controlada ante respuestas `401`.

@@ -1,12 +1,12 @@
 # Documentación del frontend
 
-Versión `0.2.0` · Vue 3, TypeScript y Vuetify.
+Versión `0.3.0` · Vue 3, TypeScript y Vuetify.
 
 ## Identidad y sesión
 
 La SPA expone `/login` y `/register`. El registro crea únicamente usuarios `GUEST` mediante `POST /auth/register`; tras completarse, la interfaz redirige al acceso y muestra una confirmación.
 
-El inicio de sesión consume `POST /auth/login`, conserva el JWT y el usuario con sus permisos en almacenamiento local, y redirige a la ruta originalmente solicitada. Las rutas autenticadas verifican que existan tanto el token como el usuario válido. Una respuesta `401` fuera del login borra la sesión y redirige a `/login` informando que expiró.
+El inicio de sesión (`LoginView.vue`) consume `POST /auth/login`; cuando la API responde `requiresTwoFactor: true`, solicita el código OTP de 6 dígitos enviado al correo (`POST /auth/verify-2fa` y `POST /auth/resend-2fa`), conserva el JWT y el usuario con sus permisos en almacenamiento local, y redirige a la ruta originalmente solicitada. Las rutas autenticadas verifican que existan tanto el token como el usuario válido. Una respuesta `401` fuera de `/auth/login`, `/auth/verify-2fa` y `/auth/resend-2fa` borra la sesión y redirige a `/login` informando que expiró.
 
 La navegación (`App.vue`), las rutas (`router.ts`) y las acciones rápidas del inicio (`DashboardView.vue`) se construyen con los permisos que devuelve la API; por ello una cuenta `GUEST` no ve ni puede abrir funcionalidades internas sin autorización.
 
@@ -16,13 +16,19 @@ La navegación (`App.vue`), las rutas (`router.ts`) y las acciones rápidas del 
 - **Inicio (`DashboardView.vue`, `orderMeta.ts`)**: tarjetas KPI, pipeline visual por etapas de servicio, cola de atención prioritaria y tabla de órdenes activas calculadas con datos reales según permisos (`GUEST` no consulta datos internos).
 - **Clientes y vehículos (`CustomersView.vue`)**: alta y edición de clientes (`PATCH /customers/:id`) y vehículos con filtro unificado.
 - **Usuarios (`UsersView.vue`)**: alta y activación/desactivación para usuarios con permiso `users:read`/`users:create`/`users:disable`.
-- **Órdenes (`OrdersView.vue`)**: creación y actualización controladas por permisos (`orders:create`, `orders:update`), filtros por etapa y acceso de solo lectura para `CUSTOMER`.
+- **Órdenes (`OrdersView.vue`, `OrderWorkspaceDialog.vue`, `orderMeta.ts`)**:
+  - Recepción completa (`serviceType`, kilometraje, nivel de combustible, estado del vehículo, accesorios, observaciones, facturación opcional y fotografías de recepción).
+  - Edición de datos de ingreso con confirmación explícita (`ConfirmEditDialog.vue`).
+  - Asignación de técnico/asesor y entrega interna al área de diagnóstico.
+  - Checklist técnico de inspección con hallazgos, servicios recomendados, evidencia fotográfica y emisión de cotizaciones versionadas (`v1`, `v2`, ...).
+  - Registro de autorización o rechazo por versión para personal autorizado (`orders:authorize:record`) y para `CUSTOMER` sobre sus propias órdenes.
+  - Descarga/visualización de PDF formal e historial de correos enviados.
 - **Roles (`RolesView.vue`)**: catálogo de roles del sistema (`roles:read`).
 - **Talleres (`WorkshopsView.vue`)**: registro con autocompletado por código postal, vista previa de imagen, lectura segura en base64 mediante `FileReader` y listado de talleres registrados (`workshops:read`).
 
 ## Módulo de clientes y vehículos
 
-La vista `CustomersView.vue` concentra la consulta y el registro de clientes y vehículos para usuarios internos autorizados.
+La vista `CustomersView.vue` concentra la consulta y el registro de clientes (con RFC obligatorio) y vehículos (con fotografía obligatoria al dar de alta) para usuarios internos autorizados.
 
 ### Formulario de vehículo
 
@@ -37,6 +43,7 @@ El formulario requiere los siguientes valores antes de enviar la solicitud:
 | Modelo | Obligatorio. |
 | Año | Entero entre 1886 y el siguiente año calendario. |
 | Color | Obligatorio. |
+| Fotografía | Obligatoria al crear (imagen máx. 15 MB); opcional al editar. |
 
 La validación en la interfaz mejora la retroalimentación al usuario, pero la API es la fuente de validación definitiva. Después de guardar, el formulario se restablece y se vuelve a cargar la lista.
 

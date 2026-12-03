@@ -4,15 +4,29 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage } from '../api';
 import { login, type CurrentUser } from '../auth';
 
-type LoginResponse = { token: string; user: CurrentUser };
+type LoginSuccessResponse = { token: string; user: CurrentUser; requiresTwoFactor?: false };
+type TwoFactorChallengeResponse = {
+  requiresTwoFactor: true;
+  challengeToken: string;
+  emailMasked: string;
+  expiresInSeconds: number;
+};
+type LoginResponse = LoginSuccessResponse | TwoFactorChallengeResponse;
 
 const router = useRouter();
 const route = useRoute();
 const email = ref('');
 const password = ref('');
+const otpCode = ref('');
+const challengeToken = ref('');
+const emailMasked = ref('');
 const showPassword = ref(false);
 const loading = ref(false);
+const resending = ref(false);
 const error = ref('');
+const infoMessage = ref('');
+
+const isTwoFactorStep = computed(() => Boolean(challengeToken.value));
 
 const success = computed(() =>
   route.query.registered === '1'
@@ -22,7 +36,7 @@ const success = computed(() =>
       : '',
 );
 
-function validate(): boolean {
+function validateCredentials(): boolean {
   if (!email.value.trim() || !password.value) {
     error.value = 'Ingresa tu correo y contraseña para continuar.';
     return false;
@@ -38,23 +52,81 @@ function validate(): boolean {
   return true;
 }
 
+async function completeLogin(data: LoginSuccessResponse): Promise<void> {
+  login(data.token, data.user);
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';
+  await router.replace(redirect);
+}
+
 async function submit(): Promise<void> {
-  if (!validate()) return;
+  if (!validateCredentials()) return;
   loading.value = true;
   error.value = '';
+  infoMessage.value = '';
   try {
     const { data } = await api.post<LoginResponse>('/auth/login', {
       email: email.value.trim(),
       password: password.value,
     });
-    login(data.token, data.user);
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';
-    await router.replace(redirect);
+    if ('requiresTwoFactor' in data && data.requiresTwoFactor) {
+      challengeToken.value = data.challengeToken;
+      emailMasked.value = data.emailMasked;
+      otpCode.value = '';
+      infoMessage.value = `Enviamos un código de 6 dígitos a ${data.emailMasked}.`;
+      return;
+    }
+    await completeLogin(data);
   } catch (cause) {
     error.value = errorMessage(cause);
   } finally {
     loading.value = false;
   }
+}
+
+async function verifyCode(): Promise<void> {
+  const cleanCode = otpCode.value.trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    error.value = 'Ingresa el código de 6 dígitos enviado a tu correo.';
+    return;
+  }
+  loading.value = true;
+  error.value = '';
+  try {
+    const { data } = await api.post<LoginSuccessResponse>('/auth/verify-2fa', {
+      challengeToken: challengeToken.value,
+      code: cleanCode,
+    });
+    await completeLogin(data);
+  } catch (cause) {
+    error.value = errorMessage(cause);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function resendCode(): Promise<void> {
+  if (!challengeToken.value) return;
+  resending.value = true;
+  error.value = '';
+  infoMessage.value = '';
+  try {
+    const { data } = await api.post<{ ok: boolean; emailMasked: string }>('/auth/resend-2fa', {
+      challengeToken: challengeToken.value,
+    });
+    infoMessage.value = `Se envió un nuevo código a ${data.emailMasked}.`;
+  } catch (cause) {
+    error.value = errorMessage(cause);
+  } finally {
+    resending.value = false;
+  }
+}
+
+function resetTwoFactor(): void {
+  challengeToken.value = '';
+  emailMasked.value = '';
+  otpCode.value = '';
+  error.value = '';
+  infoMessage.value = '';
 }
 </script>
 
@@ -73,9 +145,15 @@ async function submit(): Promise<void> {
 
       <v-card class="cm-card auth-card pa-2">
         <v-card-item>
-          <v-card-title class="text-h5 font-weight-bold">Iniciar sesión</v-card-title>
+          <v-card-title class="text-h5 font-weight-bold">
+            {{ isTwoFactorStep ? 'Verificación de dos factores' : 'Iniciar sesión' }}
+          </v-card-title>
           <v-card-subtitle class="mt-1">
-            Accede al centro de control del taller mecánico.
+            {{
+              isTwoFactorStep
+                ? `Ingresa el código enviado al correo ${emailMasked}.`
+                : 'Accede al centro de control del taller mecánico.'
+            }}
           </v-card-subtitle>
         </v-card-item>
 
@@ -83,11 +161,14 @@ async function submit(): Promise<void> {
           <v-alert v-if="success" class="mb-4" type="success" variant="tonal">
             {{ success }}
           </v-alert>
+          <v-alert v-if="infoMessage" class="mb-4" type="info" variant="tonal">
+            {{ infoMessage }}
+          </v-alert>
           <v-alert v-if="error" class="mb-4" type="error" variant="tonal">
             {{ error }}
           </v-alert>
 
-          <v-form @submit.prevent="submit">
+          <v-form v-if="!isTwoFactorStep" @submit.prevent="submit">
             <v-text-field
               v-model.trim="email"
               autocomplete="email"
@@ -114,8 +195,46 @@ async function submit(): Promise<void> {
               size="large"
               type="submit"
             >
-              Entrar al sistema
+              Continuar
             </v-btn>
+          </v-form>
+
+          <v-form v-else @submit.prevent="verifyCode">
+            <v-text-field
+              v-model.trim="otpCode"
+              autocomplete="one-time-code"
+              class="mb-4"
+              inputmode="numeric"
+              label="Código de verificación (6 dígitos)"
+              maxlength="6"
+              prepend-inner-icon="mdi-shield-key-outline"
+            />
+            <v-btn
+              block
+              class="mb-2"
+              color="primary"
+              :disabled="loading"
+              :loading="loading"
+              size="large"
+              type="submit"
+            >
+              Verificar y entrar
+            </v-btn>
+            <div class="d-flex justify-space-between align-center pt-1">
+              <v-btn
+                color="secondary"
+                :disabled="resending"
+                :loading="resending"
+                size="small"
+                variant="text"
+                @click="resendCode"
+              >
+                Reenviar código
+              </v-btn>
+              <v-btn size="small" variant="text" @click="resetTwoFactor">
+                Cambiar cuenta
+              </v-btn>
+            </div>
           </v-form>
         </v-card-text>
 

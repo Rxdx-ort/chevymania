@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app.js';
 import { signToken } from './auth.js';
-import { AuditLog, SystemRole, User, Workshop } from './models.js';
+import { AuditLog, Customer, SystemRole, User, Vehicle, Workshop } from './models.js';
 
 const ownerToken = signToken({
   _id: '507f1f77bcf86cd799439011',
@@ -156,5 +156,74 @@ describe('API HTTP contratos y seguridad', () => {
     expect(auditSpy).toHaveBeenCalledTimes(1);
     const logged = auditSpy.mock.calls[0]?.[0] as { before?: Record<string, unknown> };
     expect(logged.before).not.toHaveProperty('passwordHash');
+  });
+
+  it('valida RFC obligatorio al crear cliente y normaliza a mayúsculas', async () => {
+    const invalidRes = await invokeApp('POST', '/api/customers', {
+      token: ownerToken,
+      body: { name: 'Juan Pérez', phone: '5551234567', email: 'juan@ejemplo.com', rfc: 'BAD' },
+    });
+    expect(invalidRes.status).toBe(422);
+
+    vi.spyOn(Customer, 'create').mockImplementation((async (doc: Record<string, unknown>) => ({
+      id: '507f1f77bcf86cd799439081',
+      ...doc,
+      toObject: () => ({ _id: '507f1f77bcf86cd799439081', ...doc }),
+    })) as never);
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({} as never);
+
+    const okRes = await invokeApp('POST', '/api/customers', {
+      token: ownerToken,
+      body: {
+        name: 'Juan Pérez',
+        phone: '5551234567',
+        email: 'juan@ejemplo.com',
+        rfc: 'pepj900101abc',
+      },
+    });
+    expect(okRes.status).toBe(201);
+    expect((okRes.body as { rfc: string }).rfc).toBe('PEPJ900101ABC');
+  });
+
+  it('exige fotografía al crear un vehículo nuevo', async () => {
+    vi.spyOn(Customer, 'exists').mockResolvedValue({ _id: '507f1f77bcf86cd799439081' } as never);
+
+    const missingPhotoRes = await invokeApp('POST', '/api/vehicles', {
+      token: ownerToken,
+      body: {
+        customerId: '507f1f77bcf86cd799439081',
+        plate: 'ABC123',
+        vin: '1G1JC5SH6C4100001',
+        brand: 'Chevrolet',
+        model: 'Aveo',
+        year: 2022,
+        color: 'Blanco',
+      },
+    });
+    expect(missingPhotoRes.status).toBe(422);
+
+    vi.spyOn(Vehicle, 'create').mockImplementation((async (doc: Record<string, unknown>) => ({
+      id: '507f1f77bcf86cd799439082',
+      ...doc,
+      toObject: () => ({ _id: '507f1f77bcf86cd799439082', ...doc }),
+    })) as never);
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({} as never);
+
+    const okRes = await invokeApp('POST', '/api/vehicles', {
+      token: ownerToken,
+      body: {
+        customerId: '507f1f77bcf86cd799439081',
+        plate: 'abc123',
+        vin: '1g1jc5sh6c4100001',
+        brand: 'Chevrolet',
+        model: 'Aveo',
+        year: 2022,
+        color: 'Blanco',
+        photo: { data: Buffer.from('fake-img').toString('base64'), mimeType: 'image/jpeg' },
+      },
+    });
+    expect(okRes.status).toBe(201);
+    expect((okRes.body as { hasPhoto: boolean; photo?: unknown }).hasPhoto).toBe(true);
+    expect((okRes.body as { photo?: unknown }).photo).toBeUndefined();
   });
 });

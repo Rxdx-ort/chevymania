@@ -55,6 +55,58 @@ export function formatCurrency(amount?: number): string {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency',
     currency: 'MXN',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
+}
+
+export const SERVICE_TYPE_OPTIONS = [
+  { value: 'PREVENTIVE', title: 'Mantenimiento preventivo' },
+  { value: 'CORRECTIVE', title: 'Reparación correctiva' },
+  { value: 'DIAGNOSIS', title: 'Diagnóstico especializado' },
+  { value: 'ELECTRICAL', title: 'Sistema eléctrico' },
+  { value: 'BRAKES_SUSPENSION', title: 'Frenos y suspensión' },
+  { value: 'OTHER', title: 'Otro servicio' },
+] as const;
+
+export const FUEL_LEVEL_OPTIONS = [
+  { value: 'EMPTY', title: 'Vacío (E)' },
+  { value: 'QUARTER', title: '1/4 de tanque' },
+  { value: 'HALF', title: '1/2 tanque' },
+  { value: 'THREE_QUARTERS', title: '3/4 de tanque' },
+  { value: 'FULL', title: 'Lleno (F)' },
+] as const;
+
+export const CHECKLIST_STATUS_OPTIONS = [
+  { value: 'OK', title: 'Correcto', color: 'success' },
+  { value: 'OBSERVATION', title: 'Observación', color: 'info' },
+  { value: 'ATTENTION', title: 'Requiere atención', color: 'warning' },
+  { value: 'CRITICAL', title: 'Crítico', color: 'error' },
+] as const;
+
+export const QUOTE_STATUS_META: Record<string, { label: string; color: string }> = {
+  PENDING: { label: 'Pendiente', color: 'warning' },
+  APPROVED: { label: 'Autorizada', color: 'success' },
+  REJECTED: { label: 'Rechazada', color: 'error' },
+  SUPERSEDED: { label: 'Reemplazada', color: 'secondary' },
+};
+
+export function serviceTypeLabel(value?: string): string {
+  return SERVICE_TYPE_OPTIONS.find(item => item.value === value)?.title ?? value ?? '—';
+}
+
+export function fuelLevelLabel(value?: string): string {
+  return FUEL_LEVEL_OPTIONS.find(item => item.value === value)?.title ?? value ?? '—';
+}
+
+export function checklistStatusMeta(value?: string): { label: string; color: string } {
+  const found = CHECKLIST_STATUS_OPTIONS.find(item => item.value === value);
+  return found ? { label: found.title, color: found.color } : { label: value ?? '—', color: 'secondary' };
+}
+
+export function quoteStatusLabel(value?: string): string {
+  return QUOTE_STATUS_META[value ?? '']?.label ?? value ?? '—';
+}
+
+export function quoteStatusColor(value?: string): string {
+  return QUOTE_STATUS_META[value ?? '']?.color ?? 'secondary';
 }

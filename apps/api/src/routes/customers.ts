@@ -14,7 +14,11 @@ customersRouter.get('/', requirePermission('customers:read'), async (_req, res) 
 
 customersRouter.post('/', requirePermission('customers:create'), async (req, res) => {
   const data = customerInput.parse(req.body);
-  const item = await Customer.create({ ...data, email: data.email.toLowerCase() });
+  const item = await Customer.create({
+    ...data,
+    email: data.email.toLowerCase(),
+    rfc: data.rfc.toUpperCase(),
+  });
   await audit(req, 'CREATE', 'Customer', item.id, undefined, item.toObject());
   return res.status(201).json(item);
 });
@@ -29,7 +33,11 @@ customersRouter.patch('/:id', requirePermission('customers:update'), async (req,
   if (!item) return res.status(404).json({ error: 'Cliente no encontrado' });
 
   const before = item.toObject();
-  Object.assign(item, { ...data, email: data.email.toLowerCase() });
+  Object.assign(item, {
+    ...data,
+    email: data.email.toLowerCase(),
+    rfc: data.rfc.toUpperCase(),
+  });
   await item.save();
 
   await audit(req, 'UPDATE', 'Customer', item.id, before, item.toObject());

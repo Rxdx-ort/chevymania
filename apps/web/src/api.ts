@@ -12,8 +12,12 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
   response => response,
   error => {
-    const isLoginRequest = axios.isAxiosError(error) && error.config?.url?.includes('/auth/login');
-    if (axios.isAxiosError(error) && error.response?.status === 401 && !isLoginRequest) {
+    const url = error.config?.url ?? '';
+    const isAuthChallengeRequest =
+      url.includes('/auth/login') ||
+      url.includes('/auth/verify-2fa') ||
+      url.includes('/auth/resend-2fa');
+    if (axios.isAxiosError(error) && error.response?.status === 401 && !isAuthChallengeRequest) {
       logout();
       window.location.assign('/login?reason=session-expired');
     }

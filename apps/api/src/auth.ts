@@ -17,6 +17,11 @@ export type Permission =
   | 'orders:create'
   | 'orders:read'
   | 'orders:update'
+  | 'orders:reception:update'
+  | 'orders:assign'
+  | 'orders:diagnose'
+  | 'orders:authorize:record'
+  | 'orders:deliver'
   | 'roles:read'
   | 'roles:create'
   | 'roles:update'
@@ -38,6 +43,11 @@ const allPermissions: Permission[] = [
   'orders:create',
   'orders:read',
   'orders:update',
+  'orders:reception:update',
+  'orders:assign',
+  'orders:diagnose',
+  'orders:authorize:record',
+  'orders:deliver',
   'roles:read',
   'roles:create',
   'roles:update',
@@ -46,22 +56,31 @@ const allPermissions: Permission[] = [
   'audit:read',
 ];
 
-const operations: Permission[] = [
+const catalogPermissions: Permission[] = [
   'customers:create',
   'customers:read',
   'customers:update',
   'vehicles:create',
   'vehicles:read',
   'vehicles:update',
+];
+
+const allOrderPermissions: Permission[] = [
   'orders:create',
   'orders:read',
   'orders:update',
+  'orders:reception:update',
+  'orders:assign',
+  'orders:diagnose',
+  'orders:authorize:record',
+  'orders:deliver',
 ];
 
 const permissionsByRole: Record<Role, Permission[]> = {
   OWNER: allPermissions,
   ADMIN: [
-    ...operations,
+    ...catalogPermissions,
+    ...allOrderPermissions,
     'roles:read',
     'roles:create',
     'roles:update',
@@ -69,11 +88,31 @@ const permissionsByRole: Record<Role, Permission[]> = {
     'workshops:create',
     'audit:read',
   ],
-  RECEPTIONIST: [...operations, 'workshops:read', 'workshops:create'],
+  RECEPTIONIST: [
+    ...catalogPermissions,
+    'orders:create',
+    'orders:read',
+    'orders:reception:update',
+    'workshops:read',
+    'workshops:create',
+  ],
   GUEST: [],
   CUSTOMER: [],
-  ADVISOR: operations,
-  TECHNICIAN: ['customers:read', 'vehicles:read', 'orders:read', 'orders:update'],
+  ADVISOR: [
+    ...catalogPermissions,
+    'orders:read',
+    'orders:reception:update',
+    'orders:assign',
+    'orders:authorize:record',
+    'orders:deliver',
+  ],
+  TECHNICIAN: [
+    'customers:read',
+    'vehicles:read',
+    'orders:read',
+    'orders:diagnose',
+    'orders:authorize:record',
+  ],
   INVENTORY: [],
 };
 
